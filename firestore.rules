@@ -1,0 +1,119 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signed() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function pair(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function friends(a, b) { return exists(/databases/$(db)/documents/friendships/$(pair(a, b))); }
+
+    // 내 기록, 코인, 펫: 나만 읽고 쓴다
+    match /states/{uid} {
+      allow read, write: if signed() && uid == me();
+    }
+
+    // 디스플레이 네임, 아이디, 사진: 로그인한 사람이 한 명씩 볼 수 있고 목록으로는 볼 수 없다. 아이디는 로그인 아이디와 같아야 하므로 바꿀 수 없다
+    function myId(id) { return id is string && request.auth.token.email == id + '@studyclock.invalid'; }
+    match /profiles/{uid} {
+      allow get: if signed();
+      allow create, update: if signed() && uid == me()
+        && request.resource.data.keys().hasOnly(['name', 'id', 'photo'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 12
+        && request.resource.data.photo is string && request.resource.data.photo.size() <= 60000
+        && myId(request.resource.data.id);
+      allow delete: if signed() && uid == me();
+    }
+
+    // 아이디 → 사용자. 자기 로그인 아이디로만 만들 수 있고 고칠 수 없다
+    match /ids/{id} {
+      allow get: if signed();
+      allow create: if signed() && myId(id)
+        && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == me();
+      allow delete: if signed() && myId(id);
+    }
+
+    // 친구 요청: 보낸 사람_받는 사람
+    match /requests/{id} {
+      allow read: if signed() && (resource.data.from == me() || resource.data.to == me());
+      allow create: if signed()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'at'])
+        && request.resource.data.from == me() && request.resource.data.to != me()
+        && id == me() + '_' + request.resource.data.to
+        && exists(/databases/$(db)/documents/profiles/$(request.resource.data.to))
+        && !friends(me(), request.resource.data.to);
+      allow delete: if signed() && (resource.data.from == me() || resource.data.to == me());
+    }
+
+    // 친구: 받은 요청이 있을 때 받은 사람만 만들 수 있다
+    match /friendships/{id} {
+      function other(users) { return users[0] == me() ? users[1] : users[0]; }
+      allow read: if signed() && me() in resource.data.users;
+      allow create: if signed()
+        && request.resource.data.keys().hasOnly(['users'])
+        && request.resource.data.users.size() == 2 && me() in request.resource.data.users
+        && request.resource.data.users[0] < request.resource.data.users[1]
+        && id == request.resource.data.users[0] + '_' + request.resource.data.users[1]
+        && exists(/databases/$(db)/documents/requests/$(other(request.resource.data.users) + '_' + me()));
+      allow delete: if signed() && me() in resource.data.users;
+    }
+
+    // 룸: 2~6명. 초대는 룸에 있는 사람이 아이디로, 들어오기는 초대받은 사람만
+    match /rooms/{rid} {
+      function old() { return resource.data; }
+      function next() { return request.resource.data; }
+      function changed(keys) { return next().diff(old()).affectedKeys().hasOnly(keys); }
+      function real(uid) { return exists(/databases/$(db)/documents/profiles/$(uid)); }
+      function okInvite(l, i) { return l.size() <= i || (l[i] != me() && real(l[i])); }
+
+      function joins() {
+        return changed(['members', 'invited']) && me() in old().invited
+          && next().members == old().members.concat([me()])
+          && next().invited == old().invited.removeAll([me()])
+          && next().members.size() <= old().max;
+      }
+      function declines() {
+        return changed(['invited']) && me() in old().invited
+          && next().invited == old().invited.removeAll([me()]);
+      }
+      function leaves() {
+        return changed(['members', 'owner']) && me() in old().members
+          && next().members == old().members.removeAll([me()]) && next().members.size() >= 1
+          && (old().owner == me() ? next().owner == next().members[0] : next().owner == old().owner);
+      }
+      function renames() {
+        return changed(['name']) && old().owner == me()
+          && next().name is string && next().name.size() >= 1 && next().name.size() <= 20;
+      }
+      function invites() {
+        return changed(['invited']) && me() in old().members
+          && next().invited.size() == old().invited.size() + 1
+          && next().invited == old().invited.concat([next().invited[old().invited.size()]])
+          && !(next().invited[old().invited.size()] in old().members)
+          && !(next().invited[old().invited.size()] in old().invited)
+          && next().invited.size() + old().members.size() <= old().max
+          && real(next().invited[old().invited.size()]);
+      }
+
+      allow read: if signed() && (me() in resource.data.members || me() in resource.data.invited);
+      allow create: if signed()
+        && next().keys().hasOnly(['name', 'owner', 'max', 'members', 'invited', 'at'])
+        && next().name is string && next().name.size() >= 1 && next().name.size() <= 20
+        && next().owner == me() && next().members == [me()]
+        && next().max is int && next().max >= 2 && next().max <= 6
+        && next().invited is list && next().invited.size() < next().max
+        && okInvite(next().invited, 0) && okInvite(next().invited, 1) && okInvite(next().invited, 2)
+        && okInvite(next().invited, 3) && okInvite(next().invited, 4);
+      allow update: if signed() && (joins() || declines() || leaves() || renames() || invites());
+      allow delete: if signed() && resource.data.owner == me();
+
+      // 타이머와 펫 방: 룸에 들어온 사람끼리만 보고, 자기 것만 쓴다
+      match /screens/{uid} {
+        function room() { return get(/databases/$(db)/documents/rooms/$(rid)).data; }
+        allow read: if signed() && me() in room().members;
+        allow create, update: if signed() && uid == me() && me() in room().members
+          && request.resource.data.keys().hasOnly(['day', 'tz', 'log', 'hue', 'mode', 'pet', 'home', 'plan', 'seen'])
+          && request.resource.data.log.size() <= 300 && request.resource.data.home.toys.size() <= 20;
+        allow delete: if signed() && (uid == me() || room().owner == me());
+      }
+    }
+  }
+}
