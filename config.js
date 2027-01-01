@@ -1,4 +1,4 @@
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: "AIzaSyCcGqTPsg9wZLUfo9lUinhvC4EwMsYDbzM",
   authDomain: "kettok-study.firebaseapp.com",
   projectId: "kettok-study",
