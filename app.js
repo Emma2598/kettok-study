@@ -1,12 +1,12 @@
 import { sunAt } from './sun.js';
-import { attendance, BASE, build, cleanSystem, hm, LIMIT, minutes, summary, BONUS, DAILY, EVERY, HUES, PER_COIN, RESET, p2, nowAt, study, at, palette, blank, clone, same, merge, homeOf, wearOf, safeScreen } from './core.js';
+import { POP0, THEMES, MINE, isHex, cleanTheme, themeColors, attendance, WIN, shiftDay, weekOf, isSettled, streakPrizes, BASE, build, cleanSystem, hm, LIMIT, minutes, summary, BONUS, DAILY, EVERY, HUES, PER_COIN, RESET, p2, nowAt, study, at, palette, blank, clone, same, merge, homeOf, wearOf, safeScreen } from './core.js';
 import { BREEDS, breedsOf, cleanLook, eyeName, randomEye } from './breeds.js';
-import { CARE, GOODS, KIND, STAGES, goodsFor, stageOf } from './pet.js';
+import { CARE, FURN, GOODS, KIND, STAGES, goodsFor, stageOf } from './pet.js';
 import { UNIT, itemPx, petPx } from './pixel.js';
 import { Scene, put, yFrom } from './scene.js';
 import { BELLS, MAX, bell } from './bell.js';
 import { findRegion, readWeather, Sky } from './weather.js';
-import { C, me, start, why, need, signUp, signIn, signOut, loginId, saveProfile, saveState, sendScreen, askFriend, acceptFriend, dropRequest, unfriend, makeRoom, joinRoom, declineRoom, inviteTo, leaveRoom, renameRoom, openRoom, removeAccount, cleanId, findId } from './cloud.js';
+import { C, me, start, why, need, signUp, signIn, signOut, loginId, saveProfile, saveState, sendScreen, askFriend, acceptFriend, dropRequest, unfriend, makeRoom, joinRoom, declineRoom, inviteTo, leaveRoom, renameRoom, openRoom, removeAccount, cleanId, findId, topOf, scoreOf, sendScore, sendBoard, boardOf, clearRank } from './cloud.js';
 import qrcode from './vendor/qrcode.js';
 
 const $ = id => document.getElementById(id);
@@ -34,7 +34,7 @@ const read = k => { try { const v = JSON.parse(localStorage.getItem(k)); return 
 const local = () => { try { localStorage.setItem(KEY(), JSON.stringify(st)); } catch {} };
 const push = () => { if (who && synced) saveState(clone(st)); };
 let soonT;
-function save() { clearTimeout(soonT); st.at = Date.now(); local(); push(); share(); }
+function save() { clearTimeout(soonT); st.at = Date.now(); local(); push(); share(); showRoom(); }
 const saveSoon = () => { st.at = Date.now(); local(); clearTimeout(soonT); soonT = setTimeout(save, 1500); };   // 쓰다듬기처럼 잦은 변화는 모아서
 st = read(KEY()) || blank();
 
@@ -54,7 +54,7 @@ function openDay() {
 }
 function onUser(uid) {
   who = uid; synced = false; st = read(KEY()) || blank();
-  clearTimeout(soonT); day = ''; last = -1; painted = ''; seen = null; loadWeather(); tick(); furnish();
+  clearTimeout(soonT); clearTimeout(boardT); sentRank = {}; boarded = ''; rankRun = { daily: 0, weekly: 0 }; delete $('ranks').dataset.k; day = ''; last = -1; painted = ''; seen = null; loadWeather(); tick(); furnish();
 }
 function onState(remote, cached, pending) {
   if (pending || (cached && !remote)) return;
@@ -63,17 +63,18 @@ function onState(remote, cached, pending) {
     const guest = read('study-clock');
     if (guest) { st = merge(st, guest); try { localStorage.removeItem('study-clock'); } catch {} }
   }
-  if (!cached) synced = true;
+  const fresh = !cached && !synced; if (!cached) synced = true;
+  if (fresh && !$('rank').hidden) setTimeout(showRank);
   openDay(); local();
   if (synced && (!remote || !same(st, { ...blank(), ...remote }))) push();
-  last = -1; loadWeather(); tick(); if (!drag) furnish(); share();
+  last = -1; loadWeather(); tick(); if (!drag) furnish(); share(); showRoom(); sendRanks().then(settleRanks);
 }
 
 // ── 시계 ──
 const total = o => Object.values(o).reduce((a, b) => a + b, 0);
 const spent = () => Object.keys(st.owned).reduce((s, k) => s + (GOODS[k]?.price || 0), 0) + Object.keys(st.bought).reduce((s, k) => s + (GOODS[k]?.price || 0) * st.bought[k], 0);
 const earned = () => total(st.bank) + (v ? v.sum : 0);
-const coins = () => Math.max(0, Math.floor(earned() / PER_COIN) + attendance(st.attend, day).coins - spent());
+const coins = () => Math.max(0, Math.floor(earned() / PER_COIN) + attendance(st.attend, day).coins + total(st.prize) - spent());
 function press(k) {
   tick();
   const { t } = nowAt(), log = today().log;
@@ -85,7 +86,7 @@ function press(k) {
   else if (k === 'skip' && v.kind === 'rest') log.push({ t, k, i: v.next });
   else if (k === 'fresh') log.push({ t, k });
   if (k === 'fresh' || k === 'yes') today().ok = true;
-  scene.busy = 0; save(); last = -1; tick();
+  scene.busy = 0; save(); last = -1; tick(); sendRanks();
 }
 for (const b of all('[data-press]')) b.addEventListener('click', () => press(b.dataset.press));
 
@@ -132,14 +133,22 @@ const points = () => total(st.love) + Math.floor(spent() / CARE.gift);   // 함�
 const stage = () => stageOf(points());
 const petView = () => st.pet && { ...cleanLook(st.pet), name: st.pet.name, stage: stage(), wear: wearOf(st), seed: String(st.pet.born) };
 
+// 테마 색 입히기. 처음 색이면 style.css의 값을 그대로 쓴다
+const sheet = document.head.appendChild(el('style')), ART = Object.fromEntries(['--paws', '--earc', '--eard'].map(k => [k, getComputedStyle(document.body).getPropertyValue(k)]));
+let dressed = '';
+function dress() {
+  const pop = isHex(st.look.pop) ? st.look.pop : POP0; if (pop === dressed) return; dressed = pop;
+  const v = dark => Object.entries(themeColors(pop, dark)).map(([k, x]) => `--${k}:${x}`).join(';');
+  sheet.textContent = pop === POP0 ? '' : `body,.pop,#ask,#join{${v(false)}}body.dark,.dark .pop,.dark #ask,.dark #join{${v(true)}}body{${Object.entries(ART).map(([k, x]) => `${k}:${x.replaceAll('%23ff9fb0', '%23' + pop.slice(1))}`).join(';')}}`;
+}
 let painted = '', playing = null, shopKey = '';
 function paint() {
-  const key = st.look.hue + st.look.mode + (v.kind === 'class' ? v.i : 'r');
+  const key = st.look.hue + st.look.mode + st.look.pop + (v.kind === 'class' ? v.i : 'r');
   if (key === painted) return;
   painted = key;
   const c = palette(st.look, v);
   for (const k in c) $('clock').style.setProperty(k === 'ink' ? '--tint' : '--' + k, c[k]);
-  document.body.classList.toggle('dark', st.look.mode === 'dark');
+  document.body.classList.toggle('dark', st.look.mode === 'dark'); dress(); themes();
   out.tint = c; if (out.dark !== (st.look.mode === 'dark')) { out.dark = st.look.mode === 'dark'; out.fill(); out.sunKey = ''; }
   for (const b of all('#hues button')) b.setAttribute('aria-pressed', b.dataset.h === st.look.hue);
   for (const b of all('#modes button')) b.setAttribute('aria-pressed', b.dataset.m === st.look.mode);
@@ -178,6 +187,9 @@ function tick() {
   out.level = v.level; scene.q('.sign').textContent = homeOf(st).name; scene.q('.sign').hidden = !st.pet;
   sunlight(); wall(n);
   if (!$('room').hidden) tiles();
+  if (!$('visit').hidden) visit();
+  document.body.classList.toggle('dog', (st.pet?.kind || kind) === 'dog');
+  if (st.intro === 'todo' && $('tour').hidden && st.pet?.breed && usable() && !VIEWS.includes(location.hash.slice(1)) && !document.querySelector('dialog[open]')) tour();
 }
 
 // ── 종소리 ── 교시와 쉬는 시간이 끝날 때 울린다
@@ -326,7 +338,7 @@ function checkIn() {
   st.attend[day] = 1; save(); clearTimeout(attendT); attendT = setTimeout(() => showAttend(true), 1800);
 }
 function showAttend(fresh) {
-  if (document.querySelector('dialog[open]')) { if (fresh) attendT = setTimeout(() => showAttend(true), 3000); return; }
+  if (document.querySelector('dialog[open]') || !$('tour').hidden) { if (fresh) attendT = setTimeout(() => showAttend(true), 3000); return; }
   const a = attendance(st.attend, day), n = a.streak, cyc = Math.floor(Math.max(0, n - 1) / EVERY), left = EVERY - n % EVERY, next = Math.floor(n / EVERY) + 1, bonus = a.gain - DAILY;
   $('attendT').textContent = n > 1 ? `${n}일 연속 출석` : '오늘 출석';
   $('attendGain').textContent = a.gain ? (fresh ? '' : '오늘 받은 코인 ') + `+${a.gain}코인` : '펫을 데려오면 출석이 시작됩니다';
@@ -342,7 +354,7 @@ const adoptable = () => !st.pet?.breed && usable();   // 품종이 생기기 전
 let kind = 'dog', breed = 'frenchie', coat = 0, adoptKey = '';
 function showAdopt() {
   const on = adoptable() && !VIEWS.includes(location.hash.slice(1));
-  $('adopt').hidden = !on; if (on) $('clock').inert = true; else if (['shop', 'me', 'room', 'sound', 'timer'].every(k => $(k).hidden)) $('clock').inert = false;
+  $('adopt').hidden = !on; if (on) $('clock').inert = true; else if (['shop', ...PAGES].every(k => $(k).hidden) && $('tour').hidden) $('clock').inert = false;
   if (!on) return;
   if (st.pet && kind !== st.pet.kind) { kind = st.pet.kind; breed = breedsOf(kind)[0]; coat = 0; }
   const key = [kind, breed, coat, st.pet?.name].join(); if (adoptKey === key) return; adoptKey = key;
@@ -362,9 +374,9 @@ $('adoptForm').addEventListener('submit', e => {
   e.preventDefault(); if (!adoptable()) return;
   const old = st.pet, name = old ? old.name : $('petName').value.trim().slice(0, 8); if (!name) { $('petName').focus(); return; }
   const eye = randomEye(breed, coat);   // 눈 색은 그 털색에서 나올 수 있는 색 가운데 하나
-  st.pet = { ...(old || { name, born: Date.now() }), kind, breed, coat, eye }; save(); last = -1; scene.key = ''; tick(); furnish();
+  st.pet = { ...(old || { name, born: Date.now() }), kind, breed, coat, eye }; if (!old) st.intro = 'todo'; save(); last = -1; scene.key = ''; tick(); furnish();
   scene.act({ act: 'sit', x: 50, y: .48, then: () => scene.heart(4) }, 5000);
-  toast(old ? `${name}의 눈은 ${eyeName(eye)}입니다.` : `${name}의 눈은 ${eyeName(eye)}입니다. 우리 집에 온 걸 환영해! 밥그릇, 방석, 옷장을 누르면 가게가 열리고, 끌면 자리를 옮길 수 있습니다.`);
+  if (old) toast(`${name}의 눈은 ${eyeName(eye)}입니다.`);
 });
 
 // ── 돌보기 ── 쉬는 시간마다 새로 센다
@@ -443,11 +455,11 @@ function petBar() {
 $('renameForm').addEventListener('submit', e => { e.preventDefault(); const n = $('petRename').value.trim().slice(0, 8); if (n) { st.pet.name = n; save(); last = -1; pop(); tick(); toast('이름을 바꿨습니다.'); } });
 
 // ── 물건 누르기와 옮기기 ──
-const VIEWS = ['food', 'bed', 'closet', 'me', 'room', 'sound', 'timer'];
+const PAGES = ['me', 'room', 'sound', 'timer', 'rank', 'visit', 'theme'], VIEWS = ['food', 'bed', 'closet', ...PAGES];
 let drag = null, moved = false;
 const OPEN = { food: 'food', bed: 'bed', wardrobe: 'closet' };
 const where = id => st.owned[id] || (st.home[id] ||= {});
-const settle = (id, p) => { Object.assign(where(id), p); furnish(); scene.key = scene.key === 'bed' && id === 'bed' ? '' : scene.key; save(); last = -1; };
+const settle = (id, p) => { Object.assign(where(id), p); furnish(); save(); last = -1; };
 $('home').addEventListener('pointerdown', e => {
   const t = e.target.closest('.thing'); if (!t) return;
   const b = $('home').getBoundingClientRect(); moved = false;
@@ -465,14 +477,14 @@ for (const k of ['pointerup', 'pointercancel']) $('home').addEventListener(k, ()
 $('home').addEventListener('click', e => {
   const t = e.target.closest('.thing'); if (!t) return;
   if (moved) { moved = false; return; }
-  const id = t.dataset.id;
-  if (OPEN[id]) { if (st.pet) location.hash = OPEN[id]; else toast(C.enabled && !C.uid ? '계정을 만들고 펫을 데려오면 가게를 쓸 수 있습니다.' : '펫을 먼저 데려와 주세요.'); }
+  const id = t.dataset.id, door = OPEN[id] || (GOODS[id]?.type === 'home' ? 'bed' : '');
+  if (door) { if (st.pet) location.hash = door; else toast(C.enabled && !C.uid ? '계정을 만들고 펫을 데려오면 가게를 쓸 수 있습니다.' : '펫을 먼저 데려와 주세요.'); }
   else if (id === 'water') { const h = homeOf(st).water; if (care() && st.pet) scene.act({ act: 'eat', x: h.x, y: h.y, bowl: true }, 4000); }
   else toy(id);
 });
 $('home').addEventListener('keydown', e => {
   const t = e.target.closest('.thing'), d = { ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -.06], ArrowDown: [0, .06] }[e.key]; if (!t || !d) return;
-  e.preventDefault(); const h = homeOf(st), id = t.dataset.id, p = h[id] || h.toys.find(x => x.id === id);
+  e.preventDefault(); const h = homeOf(st), id = t.dataset.id, p = [...h.beds, ...h.toys].find(x => x.id === id) || h[id];
   settle(id, { x: Math.min(96, Math.max(4, p.x + d[0])), y: Math.min(1, Math.max(0, +(p.y + d[1]).toFixed(2))) });
   $('home').querySelector(`[data-id="${id}"]`)?.focus();
 });
@@ -480,12 +492,12 @@ $('home').addEventListener('keydown', e => {
 // ── 가게 ── 밥그릇은 간식, 방석은 집과 장난감, 옷장은 옷과 장신구
 const SHOPS = {
   food: ['간식 가게', () => '기본 사료는 쉬는 시간마다 그릇에 채워져 알아서 먹습니다. 간식은 쉬는 시간에 세 번까지 줄 수 있습니다.', [['', 'snack']]],
-  bed: ['집과 장난감 가게', () => `${KIND[st.pet.kind]} 전용입니다. 집은 하나만 놓을 수 있고, 장난감은 여러 개 꺼내 둘 수 있습니다.`, [['집', 'home'], ['장난감', 'toy']]],
+  bed: ['집과 장난감 가게', () => `${KIND[st.pet.kind]} 전용입니다. 방석과 집, 장난감 모두 여러 개 놓을 수 있습니다. 방석과 집을 여러 개 놓으면 그때그때 마음에 드는 곳에서 잡니다.`, [['방석과 집', 'home'], ['장난감', 'toy']]],
   closet: ['옷장', () => `${KIND[st.pet.kind]} 전용 옷과 장신구입니다. 머리, 눈, 목, 몸에 하나씩 입힐 수 있습니다.`, [['', 'wear']]],
 };
 function shop() {
   const w = location.hash.slice(1), S = SHOPS[w]; if (!S || !st.pet) return;
-  const c = coins(), k = st.pet.kind, key = JSON.stringify([w, c, st.owned, st.bought, st.used, st.pet, stage(), v.kind === 'class', today().care?.snack]); if (key === shopKey) return; shopKey = key;
+  const c = coins(), k = st.pet.kind, key = JSON.stringify([w, c, st.owned, st.bought, st.used, st.pet, st.home.bed?.on, stage(), v.kind === 'class', today().care?.snack]); if (key === shopKey) return; shopKey = key;
   const focus = document.activeElement?.dataset?.buy;
   $('shoph').textContent = S[0]; $('shopLead').textContent = S[1]();
   const pic = id => { const g = GOODS[id]; return g.type === 'wear' ? petPx({ ...cleanLook(st.pet), stage: Math.max(1, stage()), pose: g.slot === 'body' ? 'walk' : 'sit', wear: [id] }) : itemPx(id); };
@@ -493,29 +505,40 @@ function shop() {
   const card = id => {
     const g = GOODS[id], o = st.owned[id], n = left(id);
     const b = g.type === 'snack' ? `<div class="row">${buy(id, n ? '' : 'main')}<button type="button" data-give="${id}"${n && v.kind !== 'class' ? '' : ' disabled'} class="${n && v.kind !== 'class' ? 'main' : ''}">주기</button></div>`
-      : !o ? buy(id) : `<button type="button" data-use="${id}">${g.type === 'wear' ? (o.on ? '벗기' : '입히기') : g.type === 'home' ? (o.on ? '방석으로 바꾸기' : '놓기') : o.on ? '넣어 두기' : '꺼내기'}</button>`;
+      : !o ? buy(id) : `<button type="button" data-use="${id}">${g.type === 'wear' ? (o.on ? '벗기' : '입히기') : g.type === 'home' ? (o.on ? '넣어 두기' : '놓기') : o.on ? '넣어 두기' : '꺼내기'}</button>`;
     return `<li><figure class="${g.type}">${pic(id)}${g.type === 'snack' && n ? `<b>${n}개</b>` : ''}</figure><h3>${g.name}</h3>${b}</li>`;
   };
+  // 처음부터 있던 방석: 다른 집이 나와 있을 때만 넣어 둘 수 있다
+  const base = () => { const B = homeOf(st).beds, on = B.some(b => b.id === 'bed'); return `<li><figure class="home">${itemPx('bed')}</figure><h3>${FURN.bed.name}</h3><button type="button" data-use="bed"${on && B.length === 1 ? ' disabled' : ''}>${!on ? '놓기' : B.length === 1 ? '놓여 있음' : '넣어 두기'}</button></li>`; };
   $('fitting').hidden = w !== 'closet'; if (w === 'closet') $('fitting').innerHTML = petPx({ ...petView(), pose: 'happy' });
-  $('goods').innerHTML = S[2].map(([t, type]) => `${t ? `<h2>${t}</h2>` : ''}<ul>${goodsFor(k, type).map(card).join('')}</ul>`).join('');
+  $('goods').innerHTML = S[2].map(([t, type]) => `${t ? `<h2>${t}</h2>` : ''}<ul>${type === 'home' ? base() : ''}${goodsFor(k, type).map(card).join('')}</ul>`).join('');
   if (focus) $('goods').querySelector(`[data-buy="${focus}"],[data-use="${focus}"]`)?.focus();
 }
 const SPOTS = [[62, .5], [22, .52], [72, .66], [32, .68]];
+// 방석과 집을 놓는다. 이미 놓인 것과 겹치면 빈자리를 찾는다
+const BEDS = [[85, .3], [62, .2], [68, .55], [90, .62], [30, .55], [11, .5], [49, .5]];
+function place(id) {
+  for (const b of homeOf(st).beds) Object.assign(where(b.id), { x: b.x, y: b.y, on: true });   // 지금 놓인 것은 그 자리에 굳힌다
+  const B = homeOf(st).beds.filter(b => b.id !== id), o = where(id), far = (x, y) => B.every(b => Math.abs(b.x - x) > 15 || Math.abs(b.y - y) > .32);
+  if (o.x == null || !far(o.x, o.y)) { const [x, y] = BEDS.find(p => far(...p)) || [50, .7]; Object.assign(o, { x, y }); }
+  o.on = true;
+}
 $('goods').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.give) return give(b.dataset.give);
-  const id = b.dataset.buy || b.dataset.use, g = GOODS[id], o = st.owned[id];
-  const alone = () => { for (const k in st.owned) if (k !== id && k[0] === id[0] && GOODS[k]?.type === g.type && (g.type === 'home' || GOODS[k].slot === g.slot)) st.owned[k].on = false; };
-  if (b.dataset.use) { if (!o) return; o.on = !o.on; if (o.on && g.type !== 'toy') alone(); }
+  const id = b.dataset.buy || b.dataset.use, g = GOODS[id] || { type: 'home' }, o = id === 'bed' ? where('bed') : st.owned[id];
+  const alone = () => { for (const k in st.owned) if (k !== id && k[0] === id[0] && GOODS[k]?.type === g.type && GOODS[k].slot === g.slot) st.owned[k].on = false; };
+  if (b.dataset.use) { if (!o) return; if (g.type === 'home') { if (homeOf(st).beds.some(x => x.id === id)) o.on = false; else place(id); } else { o.on = !o.on; if (o.on && g.type === 'wear') alone(); } }
   else {
     if (coins() < g.price) return;
     const was = stage();
     if (g.type === 'snack') st.bought[id] = (st.bought[id] || 0) + 1;
-    else { const n = Object.keys(st.owned).filter(k => GOODS[k]?.type === 'toy').length; st.owned[id] = { on: true, ...(g.type === 'toy' ? { x: SPOTS[n % 4][0], y: SPOTS[n % 4][1] } : {}) }; if (g.type !== 'toy') alone(); }
+    else if (g.type === 'home') { st.owned[id] = { on: false }; place(id); }
+    else { const n = Object.keys(st.owned).filter(k => GOODS[k]?.type === 'toy').length; st.owned[id] = { on: true, ...(g.type === 'toy' ? { x: SPOTS[n % 4][0], y: SPOTS[n % 4][1] } : {}) }; if (g.type === 'wear') alone(); }
     toast(g.type === 'snack' ? `${g.name}을 샀습니다. 쉬는 시간에 주세요.`.replace(/([가-힣])을 샀/, (_, x) => x + ((x.charCodeAt(0) - 0xac00) % 28 ? '을' : '를') + ' 샀') : g.type === 'wear' ? '바로 입혔습니다.' : '방에 놓았습니다. 끌어서 옮길 수 있습니다.');
     grown(was);
   }
-  save(); furnish(); if (scene.key === 'bed') scene.key = ''; last = -1; tick();
+  save(); furnish(); last = -1; tick();
 });
 
 // ── 색과 모드 ──
@@ -525,8 +548,50 @@ const pop = (b, on) => { for (const k in pops) { const o = k === b && on; $(pops
 for (const k in pops) $(k).addEventListener('click', () => pop(k, $(pops[k]).hidden));
 $('look').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.h) st.look.hue = b.dataset.h; else st.look.mode = b.dataset.m;
-  save(); paint();
+  if (b.dataset.m) { st.look.mode = b.dataset.m; save(); paint(); }
+});
+$('hues').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.look.hue = b.dataset.h; save(); paint(); } });
+
+// ── 테마 고르기와 만들기 ──
+const popNow = () => isHex(st.look.pop) ? st.look.pop : POP0, myThemes = () => Object.keys(st.themes).filter(k => !st.themes[k].del).sort((a, b) => st.themes[a].c - st.themes[b].c);
+function mini({ pop, hue }) {   // 그 테마를 입힌 작은 방
+  const dark = st.look.mode === 'dark', u = themeColors(pop, dark), w = palette({ hue, mode: st.look.mode }, { kind: 'class', i: 0 }), m = el('span', 'mini'), put = (cls, css, t = '') => { const e = el('i', cls, t); e.style.cssText = css; m.append(e); return e; };
+  put('w', `background:linear-gradient(${w.base} 45%,${w.fill} 0)`); put('f', `background:${w.floor}`); put('g', `background:${u.base};border-color:${u.ink}`); put('k k1', `background:${u.pop}`); put('k k2', `background:${u.fill}`);
+  put('q', `background:${u.pop};color:${u.on}`, '공부'); if (st.pet?.breed) put('p', '').innerHTML = petPx({ ...petView(), stage: 1, pose: 'sit' }, true);
+  return m;
+}
+let themeKey = '', making = '';
+function themes() {
+  if ($('theme').hidden) return;
+  const key = JSON.stringify([st.look, st.themes, st.pet]); if (key === themeKey) return; themeKey = key;
+  const foc = document.activeElement?.dataset?.t, card = (x, id) => {
+    const b = el('button', 'pick', mini(x), el('b', '', x.name)); b.type = 'button'; b.dataset.t = id; b.setAttribute('aria-pressed', x.pop === popNow() && x.hue === st.look.hue); b.addEventListener('click', () => wearTheme(x)); return b;
+  };
+  $('themes').replaceChildren(...THEMES.map((x, i) => el('li', '', card(x, 'p' + i))));
+  $('myThemes').replaceChildren(...myThemes().map(id => {
+    const x = cleanTheme(st.themes[id]), named = (b, t) => { b.setAttribute('aria-label', `${x.name} ${t}`); return b; };
+    return el('li', '', card(x, id), el('div', 'row', named(btn('고치기', () => makeTheme(id)), '고치기'), named(btn('지우기', async () => { if (!await confirmBox(`"${x.name}" 테마를 지울까요?`, '지우기')) return; st.themes[id] = { del: 1, c: st.themes[id].c, at: Date.now() }; save(); themes(); }), '지우기')));
+  }));
+  if (foc) $('theme').querySelector(`[data-t="${foc}"]`)?.focus({ preventScroll: true });
+}
+function wearTheme({ pop, hue }) { st.look = { ...st.look, pop, hue }; save(); paint(); themes(); }
+const WALL = { sky: '#a9d6f5', green: '#a8dcb8', purple: '#cdbdf2', gray: '#c9ced6' };   // 색 고르는 칸에 보일 값
+const see = () => $('themeSee').replaceChildren(mini({ pop: $('tPop').value, hue: $('tHue').value }));
+function makeTheme(id) {
+  making = id; const x = id ? cleanTheme(st.themes[id]) : { name: '', pop: popNow(), hue: st.look.hue };
+  $('themeTitle').textContent = id ? '테마 고치기' : '새 테마 만들기'; $('tName').value = x.name; $('tPop').value = x.pop; $('tHue').value = WALL[x.hue] || x.hue;
+  $('themeForm').hidden = false; see(); $('themeForm').scrollIntoView({ block: 'start' }); $('tName').focus({ preventScroll: true });
+}
+$('themeNew').addEventListener('click', () => { if (myThemes().length >= MINE) return toast(`테마는 ${MINE}개까지 만들 수 있습니다.`); makeTheme(''); });
+for (const k of ['tPop', 'tHue']) $(k).addEventListener('input', see);
+$('mix').addEventListener('click', () => {
+  const hex = (h, s, l) => '#' + [0, 8, 4].map(n => { const k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }).join(''), h = Math.random() * 360;
+  $('tPop').value = hex(h, .55 + Math.random() * .35, .68 + Math.random() * .12); $('tHue').value = hex((h + [0, 30, 150, 180, 210][Math.floor(Math.random() * 5)]) % 360, .6, .82); see();
+});
+$('tCancel').addEventListener('click', () => { $('themeForm').hidden = true; $('themeNew').focus(); });
+$('themeForm').addEventListener('submit', e => {
+  e.preventDefault(); const c = Date.now(), id = making || c.toString(36), x = cleanTheme({ name: $('tName').value.trim(), pop: $('tPop').value, hue: $('tHue').value });
+  st.themes[id] = { ...x, c: st.themes[id]?.c || c, at: c }; $('themeForm').hidden = true; wearTheme(x); toast(`"${x.name}" 테마를 입혔습니다.`); $('theme').querySelector(`[data-t="${id}"]`)?.focus();
 });
 document.addEventListener('pointerdown', e => { if (!e.target.closest('.pop,#lookBtn,#wxBtn,#petBtn')) pop(); });
 
@@ -575,7 +640,7 @@ const picked = new Set();
 
 function changed() {
   const p = me(), on = !!C.uid;
-  $('signed-in').hidden = !p; $('signed-out').hidden = on;
+  $('signed-in').hidden = !p; $('signed-out').hidden = on; $('rankBtn').hidden = !C.enabled; if (!$('rank').hidden) rankNote();
   $('auth').hidden = !C.enabled; $('noCloud').hidden = C.enabled;
   if (p) face($('meFace'), p); else { $('meFace').style.backgroundImage = ''; $('meFace').innerHTML = ME; }
   const n = C.incoming.length + C.invites.length;
@@ -659,7 +724,7 @@ $('signOut').addEventListener('click', () => run(signOut));
 $('bye').addEventListener('click', async () => {
   const i = el('input'); i.type = 'password'; i.autocomplete = 'current-password'; i.setAttribute('aria-label', '비밀번호');
   if (await confirmBox('계정과 기록, 코인, 친구, 룸이 모두 지워지며 되돌릴 수 없습니다. 삭제하려면 비밀번호를 입력해 주세요.', '계정 삭제', [i])) {
-    const k = KEY(); await run(async () => { await removeAccount(i.value); try { localStorage.removeItem(k); } catch {} return '계정을 삭제했습니다.'; });
+    const k = KEY(); await run(async () => { await removeAccount(i.value, rankKeys()); try { localStorage.removeItem(k); } catch {} return '계정을 삭제했습니다.'; });
   }
 });
 
@@ -767,25 +832,187 @@ function tiles() {
   }
 }
 
+// ── 랭킹 ── 참여한 사람만 공부 시간과 방을 올린다
+const weekSum = w => { let s = 0; for (let i = 0; i < 7; i++) { const d = shiftDay(w, i); s += d === day ? (v && today().ok ? v.sum : 0) : st.bank[d] || 0; } return s; };
+const ranking = () => C.enabled && C.uid && synced && st.rank;
+const rankKeys = () => { const D = [...new Set([...Object.keys(st.bank), day])].filter(d => /^\d{4}-\d\d-\d\d$/.test(d)); return { daily: D, weekly: [...new Set(D.map(weekOf))] }; };
+let sentRank = {}, boarded = '', boardT, rankKind = 'daily', rankRun = { daily: 0, weekly: 0 }, settling = false, rankAsk = 0;
+async function sendRanks() {
+  if (!ranking() || !v) return;
+  const uid = C.uid, y = shiftDay(day, -1), list = [['daily', day, today().ok ? v.sum : 0], ['daily', y, st.bank[y] || 0], ['weekly', weekOf(day), weekSum(weekOf(day))], ['weekly', weekOf(y), weekSum(weekOf(y))]];
+  await Promise.all(list.map(async ([kind, key, sec]) => {
+    const k = uid + kind + key; sec = Math.min(Math.floor(sec), 86400 * WIN[kind].span);
+    if (sentRank[k] === sec || (!sec && !sentRank[k]) || isSettled(kind, key)) return;
+    try { await sendScore(kind, key, sec); sentRank[k] = sec; } catch {}
+  }));
+}
+function showRoom() {   // 방이 바뀌면 조금 모았다가 올린다
+  clearTimeout(boardT);
+  boardT = setTimeout(async () => {
+    if (!ranking() || !st.pet) return;
+    const b = { hue: st.look.hue, mode: st.look.mode, pet: petView(), home: homeOf(st) }, key = C.uid + JSON.stringify(b); if (key === boarded) return;
+    try { await sendBoard(b); boarded = key; } catch {}
+  }, 2500);
+}
+// 굳은 순위에서 내가 1위였는지 세어 상을 준다. 같은 시간이면 함께 1위다
+async function settleRanks() {
+  if (!ranking() || settling) return; settling = true;
+  const uid = C.uid, K = 'study-clock-win:' + uid; let wins = {}; try { wins = JSON.parse(localStorage.getItem(K)) || {}; } catch {}
+  const first = async (kind, key, sec) => {
+    const k = kind[0] + key; if (k in wins) return wins[k]; if (!sec) return false;
+    const [top] = await topOf(kind, key, 1), ok = !!top && (top.uid === uid || (sec >= top.sec && await scoreOf(kind, key) >= top.sec));
+    return wins[k] = ok;
+  };
+  try {
+    const got = [];
+    for (const kind of ['daily', 'weekly']) {
+      const now = kind === 'daily' ? day : weekOf(day), won = [];
+      for (let i = WIN[kind].back; i > 0; i--) { const key = shiftDay(now, -i * WIN[kind].span); if (isSettled(kind, key)) won.push([key, await first(kind, key, kind === 'daily' ? st.bank[key] : weekSum(key))]); }
+      if (C.uid !== uid || !st.rank) return;
+      const { run, add } = streakPrizes(kind, won, st.prize); rankRun[kind] = run; Object.assign(st.prize, add);
+      const c = total(add); if (c) got.push(`${kind === 'daily' ? '7일 연속 하루' : '4주 연속 주간'} 랭킹 1위 상으로 ${c}코인을 받았습니다!`);
+    }
+    try { localStorage.setItem(K, JSON.stringify(wins)); } catch {}
+    if (got.length) { save(); last = -1; tick(); toast(got.join(' ')); }
+  } catch {} finally { settling = false; }
+  rankNote();
+}
+const spell = s => s >= 3600 ? `${Math.floor(s / 3600)}시간 ${Math.floor(s / 60) % 60}분` : s >= 60 ? `${Math.floor(s / 60)}분` : `${s}초`;
+function rankNote() {
+  const on = !!C.uid;
+  $('rankIn').hidden = !on || !synced || st.rank; $('rankOff').hidden = !on || !st.rank; $('rankLogin').hidden = on; $('rankBox').hidden = !on;
+  $('rankRun').hidden = !st.rank; $('rankRun').textContent = `확정된 1위 기록: 하루 랭킹 ${rankRun.daily}/${WIN.daily.need}일 연속, 주간 랭킹 ${rankRun.weekly}/${WIN.weekly.need}주 연속`;
+  $('rankDay').setAttribute('aria-pressed', rankKind === 'daily'); $('rankWeek').setAttribute('aria-pressed', rankKind === 'weekly');
+}
+async function showRank() {
+  rankNote(); if (!C.uid || $('rank').hidden) return;
+  const ask = ++rankAsk, kind = rankKind, key = kind === 'daily' ? day : weekOf(day), d = s => `${+s.slice(5, 7)}월 ${+s.slice(8)}일`;
+  $('rankWhen').textContent = kind === 'daily' ? d(key) : `${d(key)} ~ ${d(shiftDay(key, 6))}`;
+  const say = t => $('ranks').replaceChildren(el('li', 'none', t));
+  if ($('ranks').dataset.k !== kind + key) { say('불러오는 중입니다.'); $('ranks').dataset.k = kind + key; }
+  let rows; try { await sendRanks(); rows = await topOf(kind, key); await need(rows.map(r => r.uid)); } catch (e) { if (ask === rankAsk) say(why(e)); return; }
+  if (ask !== rankAsk || !C.uid) return;
+  if (!rows.length) return say('아직 기록이 없습니다.');
+  const foc = document.activeElement?.closest?.('#ranks button')?.dataset.u;
+  $('ranks').replaceChildren(...rows.map(r => {
+    const n = rows.findIndex(x => x.sec === r.sec) + 1, p = C.people.get(r.uid), mine = r.uid === C.uid, b = el('button', mine ? 'mine' : '', el('b', 'no n' + n, String(n)), faceOf(p), el('span', 'nm', (p?.name || '이름 없음') + (mine ? ' (나)' : '')), el('span', 'hr', spell(r.sec)));
+    b.type = 'button'; b.dataset.u = r.uid; b.setAttribute('aria-label', `${n}위 ${p?.name || '이름 없음'}, ${spell(r.sec)}. 눌러서 방 보기`); b.addEventListener('click', () => run(() => openVisit(r.uid), b));
+    return el('li', '', b);
+  }));
+  if (st.rank && !rows.some(r => r.uid === C.uid)) { const s = kind === 'daily' ? (today().ok ? v.sum : 0) : weekSum(key); $('ranks').append(el('li', 'none', `내 기록 ${spell(Math.floor(s))}, 아직 10위 밖입니다.`)); }
+  if (foc) $('ranks').querySelector(`[data-u="${foc}"]`)?.focus();
+}
+for (const [id, k] of [['rankDay', 'daily'], ['rankWeek', 'weekly']]) $(id).addEventListener('click', () => { rankKind = k; showRank(); });
+$('rankJoin').addEventListener('click', () => { st.rank = true; save(); rankNote(); showRank().then(settleRanks); toast('랭킹에 참여했습니다.'); });
+$('rankQuit').addEventListener('click', () => run(async () => {
+  if (!await confirmBox('랭킹에서 나갈까요? 올린 공부 시간과 방이 랭킹에서 지워지고, 이어 온 1위 기록도 사라집니다. 받은 코인은 그대로입니다.', '나가기')) return;
+  st.rank = false; save(); clearTimeout(boardT);
+  try { await clearRank(rankKeys()); } catch (e) { st.rank = true; save(); throw e; }
+  sentRank = {}; boarded = ''; rankRun = { daily: 0, weekly: 0 }; try { localStorage.removeItem('study-clock-win:' + C.uid); } catch {}
+  showRank(); return '랭킹에서 나왔습니다.';
+}));
+// 랭킹에 있는 사람의 방 구경하기. 펫은 보는 사람의 시각에 맞춰 혼자 논다
+let guest = null;
+async function openVisit(uid) {
+  const raw = uid === C.uid ? { hue: st.look.hue, mode: st.look.mode, pet: petView(), home: homeOf(st) } : await boardOf(uid);
+  if (!raw) throw { say: '아직 보여 줄 방이 없습니다.' };
+  const s = safeScreen(raw), t = el('div', 'tile'), box = el('div', 'scene'), p = C.people.get(uid); t.append(box); $('visitBox').replaceChildren(t);
+  guest = { s, t, uid, sc: new Scene(box, false) }; $('visith').textContent = `${p?.name || '이름 없음'} · ${s.home.name || '공부방'}`;
+  $('visitPet').textContent = s.pet ? `${BREEDS[s.pet.breed].name} ${s.pet.name} (${STAGES[s.pet.stage].name})` : '아직 펫이 없습니다';
+  location.hash = 'visit';
+}
+function visit() {
+  if (!guest) return;
+  const { s, t, sc } = guest, x = { kind: 'class', i: 0, on: true, level: .55 }, c = palette(s.look, x), px = cellOf(Math.min(t.clientWidth, t.clientHeight) * .25, 1);
+  for (const k in c) t.style.setProperty('--' + k, c[k]); t.style.setProperty('--px', px + 'px'); t.style.setProperty('--ink', s.look.mode === 'dark' ? '#f3f1ee' : '#2b2a33');
+  sc.furnish(s.home); sc.tick(x, nowAt().t, s.pet);
+}
+setInterval(() => { sendRanks(); }, 600000);
+setInterval(() => { if (!$('rank').hidden && !document.hidden) showRank(); }, 120000);
+setInterval(settleRanks, 3600000);
+
+// ── 버튼 설명 ── 처음 펫을 데려오면 그 펫이 실제 버튼을 하나씩 비추며 알려 준다
+const around = e => { const k = [...e.children].map(x => x.getBoundingClientRect()).filter(r => r.width && r.height); return { getBoundingClientRect: () => { const left = Math.min(...k.map(r => r.left)), top = Math.min(...k.map(r => r.top)), right = Math.max(...k.map(r => r.right)), bottom = Math.max(...k.map(r => r.bottom)); return { left, top, right, bottom, width: k.length ? right - left : 0, height: k.length ? bottom - top : 0 }; } }; };   // 안에 든 것만큼만
+const T = q => scene.q(q), thingEl = id => $('home').querySelector(`[data-id="${id}"]`);
+const TOUR = [
+  ['', () => `안녕하세요, ${st.pet.name}${(st.pet.name.charCodeAt(st.pet.name.length - 1) - 0xac00) % 28 > 0 ? '이예요' : '예요'}!`, () => `제 눈은 ${eyeName(cleanLook(st.pet).eye)}이에요. 데려와 줘서 고마워요!\n우리 방에 있는 것들을 하나씩 알려 드릴게요.`],
+  [() => [around($('total')), around($('now'))], '공부 시계', '가운데 숫자가 이번 교시에 공부한 시간이에요. 아래에는 몇 교시인지, 언제 끝나는지가 나와요.\n시간표에 맞춰 저절로 흘러가요.'],
+  [() => [around(document.querySelector('footer .keys'))], '시계 버튼', '공부 시간에는 일시 정지와 정지가 있어요. 정지를 누르면 이번 교시 기록이 0이 돼요.\n쉬는 시간에는 "지금 시작"으로 바로 공부를 시작할 수 있어요.\n잘못 눌렀으면 맨 왼쪽의 되돌림을 누르세요.'],
+  [() => [T('.hit')], '저랑 놀아 주세요', '쉬는 시간에 저를 쓰다듬으면 점수가 쌓이고, 점수가 차면 쑥쑥 자라요.\n공부 시간에는 혼자 놀고 있을게요!'],
+  [() => [thingEl('food'), ...homeOf(st).beds.map(b => thingEl(b.id)), thingEl('wardrobe')], '누르면 가게가 열려요', '밥그릇은 간식, 방석은 집과 장난감, 옷장은 옷 가게예요.\n꾹 눌러 끌면 자리도 옮길 수 있어요.'],
+  [() => [T('.wallclock')], '벽시계', '누르면 나만의 시간표를 만들 수 있어요. 공부 시간과 쉬는 시간, 교시 수를 마음대로 정해요.'],
+  [() => [T('.cal')], '달력', '누르면 할 일 목록으로 뒤집혀요. 못 끝낸 일은 다음 날로 넘어가요.'],
+  [() => [T('button.window')], '창문', '밖은 진짜 시간에 맞춰 밝아지고 어두워져요.\n누르면 물이 차오르는 시계 화면으로 바뀌어요.'],
+  [() => [$('purse')], '코인', '공부 1분에 1코인, 출석하면 하루 50코인이에요. 누르면 출석 도장을 볼 수 있어요.'],
+  [() => [$('meBtn'), $('rankBtn')], '친구와 랭킹', '왼쪽은 프로필이에요. 친구를 추가하고 룸을 만들어 함께 공부해요.\n오른쪽 트로피는 랭킹이에요. 참여하고 싶을 때만 참여하면 돼요.'],
+  [() => [$('lookBtn'), $('wxBtn')], '설정과 날씨', '설정에서 테마 색, 다크 모드, 종소리를 바꿔요.\n오른쪽에서 지역을 정하면 창밖에 진짜 날씨가 나와요.'],
+  ['', '이제 시작해요!', '이 설명은 설정의 "버튼 설명 다시 보기"에서 언제든지 다시 볼 수 있어요.\n오늘도 같이 힘내요!'],
+];
+let tourI = 0, tourT, steps = TOUR;
+const txt = x => typeof x === 'function' ? x() : x;
+function tour() {
+  if (!st.pet?.breed) return;
+  pop(); if (outside) look(false); if (flipped) flip(false); $('toast').hidden = true;
+  steps = TOUR.filter(([f]) => !f || f().some(e => e && (r => r.width && r.height)(e.getBoundingClientRect())));   // 작은 화면에서 숨은 것은 건너뛴다
+  tourI = 0; $('tour').hidden = false; document.body.classList.add('touring'); $('clock').inert = true; $('tourPet').innerHTML = petPx({ ...petView(), pose: 'happy' });
+  clearInterval(tourT); tourT = setInterval(tourSpot, 200); tourStep();
+}
+function tourStep() {
+  const [, t, x] = steps[tourI]; $('tourT').textContent = txt(t); $('tourX').textContent = txt(x);
+  $('tourDots').replaceChildren(...steps.map((_, i) => el('i', i === tourI ? 'on' : '')));
+  $('tourBack').hidden = !tourI; $('tourSkip').hidden = tourI === steps.length - 1; $('tourNext').textContent = tourI === steps.length - 1 ? '시작하기' : '다음';
+  tourSpot(); $('tourT').focus({ preventScroll: true });
+}
+// 가리키는 것만 밝게 두고, 말풍선은 그것을 덜 가리는 곳에 놓는다
+function tourSpot() {
+  const W = innerWidth, H = innerHeight, R = (txt(steps[tourI][0]) || []).filter(Boolean).map(e => e.getBoundingClientRect()).filter(r => r.width && r.height).map(r => ({ a: Math.max(3, r.left - 7), b: Math.max(3, r.top - 7), c: Math.min(W - 3, r.right + 7), d: Math.min(H - 3, r.bottom + 7) }));
+  for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const p = R[i], q = R[j]; if (p.a <= q.c && q.a <= p.c && p.b <= q.d && q.b <= p.d) { R[i] = { a: Math.min(p.a, q.a), b: Math.min(p.b, q.b), c: Math.max(p.c, q.c), d: Math.max(p.d, q.d) }; R.splice(j, 1); j = i; } }   // 겹치는 것은 하나로
+  const holes = R.map(r => `M${r.a} ${r.b}H${r.c}V${r.d}H${r.a}Z`).join(''), [veil, ring] = $('tour').querySelectorAll('path');
+  veil.setAttribute('d', `M0 0H${W}V${H}H0Z` + holes); ring.setAttribute('d', holes);
+  const B = $('tourBox'), w = B.offsetWidth, h = B.offsetHeight, fitY = y => Math.min(H - h - 16, Math.max(30, y));
+  let x = (W - w) / 2, y = (H - h) / 2;
+  if (R.length) {
+    const lo = Math.min(...R.map(r => r.a)), hi = Math.max(...R.map(r => r.c)), up = Math.min(...R.map(r => r.b)), dn = Math.max(...R.map(r => r.d)), mid = Math.min(W - w - 16, Math.max(16, (lo + hi - w) / 2));
+    const hide = (X, Y) => R.reduce((s, r) => s + Math.max(0, Math.min(r.c, X + w + 10) - Math.max(r.a, X - 4)) * Math.max(0, Math.min(r.d, Y + h + 10) - Math.max(r.b, Y - 24)), 0);
+    const spots = [[mid, fitY(dn + 34)], [mid, fitY(up - h - 18)], [16, fitY((up + dn - h) / 2)], [W - w - 16, fitY((up + dn - h) / 2)], [mid, 30], [mid, H - h - 16], [16, H - h - 16], [W - w - 16, H - h - 16]].map(([X, Y]) => [X, Y, hide(X, Y)]);
+    [x, y] = spots.reduce((a, b) => b[2] < a[2] - 1 ? b : a);
+  }
+  B.style.left = Math.round(x) + 'px'; B.style.top = Math.round(y) + 'px';
+}
+function tourEnd() {
+  clearInterval(tourT); $('tour').hidden = true; document.body.classList.remove('touring'); if (location.hash.slice(1) === '' || !VIEWS.includes(location.hash.slice(1))) $('clock').inert = false;
+  if (st.intro !== 'done') { st.intro = 'done'; save(); } last = -1; tick();
+}
+$('tourNext').addEventListener('click', () => { if (++tourI >= steps.length) tourEnd(); else tourStep(); });
+$('tourBack').addEventListener('click', () => { tourI--; tourStep(); });
+$('tourSkip').addEventListener('click', tourEnd);
+$('tourAgain').addEventListener('click', () => { if (st.pet?.breed) tour(); else toast('펫을 먼저 데려와 주세요.'); });
+
 // ── 화면 이동과 시작 ──
 function route() {
-  const h = location.hash.slice(1), s = SHOPS[h] ? (st.pet ? 'shop' : '') : ['me', 'room', 'sound', 'timer'].includes(h) && !(h === 'room' && !C.room) ? h : '';
-  for (const k of ['shop', 'me', 'room', 'sound', 'timer']) $(k).hidden = k !== s;
+  const h = location.hash.slice(1), s = SHOPS[h] ? (st.pet ? 'shop' : '') : PAGES.includes(h) && !(h === 'room' && !C.room) && !(h === 'visit' && !guest) ? h : '';
+  for (const k of ['shop', ...PAGES]) $(k).hidden = k !== s;
   $('clock').inert = !!s; if (s !== 'sound' && playing2) { bell.hush(); playing2 = ''; } bellKey = ''; pop(); shopKey = ''; last = -1; tick();
   if (s === 'room') { tileKey = ''; tiles(); }
+  if (s === 'rank') showRank(); if (s === 'visit') visit(); else { guest = null; $('visitBox').replaceChildren(); }
+  if (s === 'theme') { themeKey = ''; themes(); } else $('themeForm').hidden = true;
   if (s === 'timer') systems(); else $('sysForm').hidden = true;
   if (s) $(s).scrollTop = 0;
+  if (s && !$('tour').hidden) tourEnd();
+  const b = $(s || 'clock').querySelector('.buddy'); if (b) b.style.setProperty('--px', stage() > 1 ? '1.5px' : '2px'); if (b) b.innerHTML = st.pet?.breed ? petPx({ ...petView(), pose: s === 'rank' ? 'happy' : 'sit' }) : '';
 }
+for (const k of ['me', 'sound', 'timer', 'rank', 'theme']) $(k).querySelector('nav').after(el('div', 'buddy'));
 addEventListener('hashchange', route);
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || $('dlg').open || $('cam').open) return;
-  if (Object.values(pops).some(k => !$(k).hidden)) pop(); else if (location.hash) location.hash = 'clock';
+  if (!$('tour').hidden) return tourEnd();
+  if (Object.values(pops).some(k => !$(k).hidden)) pop(); else if (location.hash) location.hash = location.hash === '#visit' ? 'rank' : 'clock';
 });
 
 furnish(); tick(); route(); changed(); look(outside); loadWeather();
 setInterval(tick, 200);
 setInterval(() => loadWeather(), 60000);
-document.addEventListener('visibilitychange', () => { tick(); if (!document.hidden) { share(true); loadWeather(); } });
+document.addEventListener('visibilitychange', () => { tick(); if (!document.hidden) { share(true); loadWeather(); } sendRanks(); });
 start({
   changed() {
     changed(); offerAdd(); last = -1; tick();

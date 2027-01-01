@@ -31,6 +31,35 @@ service cloud.firestore {
       allow delete: if signed() && myId(id);
     }
 
+    // 랭킹: 공부한 초만 올린다. 로그인한 사람은 10위까지 볼 수 있고, 자기 기록만 그 기간(과 늦은 기록을 받는 시간)에 쓸 수 있다
+    function dayStart(d) { return timestamp.date(int(d.split('-')[0]), int(d.split('-')[1]), int(d.split('-')[2])); }
+    function isDay(d) { return d.matches('^20[0-9][0-9]-[0-1][0-9]-[0-3][0-9]$'); }
+    function inTime(d, hours) { return request.time > dayStart(d) - duration.value(14, 'h') && request.time < dayStart(d) + duration.value(hours, 'h'); }
+    function okScore(top) {
+      return request.resource.data.keys().hasOnly(['sec'])
+        && request.resource.data.sec is int && request.resource.data.sec >= 0 && request.resource.data.sec <= top;
+    }
+    match /daily/{day}/users/{uid} {
+      allow get: if signed();
+      allow list: if signed() && request.query.limit <= 10;
+      allow create, update: if signed() && uid == me() && isDay(day) && inTime(day, 40) && okScore(86400);
+      allow delete: if signed() && uid == me();
+    }
+    match /weekly/{week}/users/{uid} {
+      allow get: if signed();
+      allow list: if signed() && request.query.limit <= 10;
+      allow create, update: if signed() && uid == me() && isDay(week) && dayStart(week).dayOfWeek() == 1 && inTime(week, 184) && okScore(604800);
+      allow delete: if signed() && uid == me();
+    }
+    // 랭킹에 참여한 사람의 방: 펫, 가구, 색만 있고 타이머와 시간표는 없다
+    match /boards/{uid} {
+      allow get: if signed();
+      allow create, update: if signed() && uid == me()
+        && request.resource.data.keys().hasOnly(['hue', 'mode', 'pet', 'home'])
+        && request.resource.data.home.toys.size() <= 20 && request.resource.data.home.beds.size() <= 20;
+      allow delete: if signed() && uid == me();
+    }
+
     // 친구 요청: 보낸 사람_받는 사람
     match /requests/{id} {
       allow read: if signed() && (resource.data.from == me() || resource.data.to == me());

@@ -1,10 +1,11 @@
 // 방 한 칸: 벽, 바닥, 가구, 펫. 내 방과 룸에 있는 친구의 방을 같은 코드로 그린다
 import { FURN, GOODS, plan } from './pet.js';
+const bedOf = id => id === 'bed' ? FURN.bed : GOODS[id];
 import { dark, dusk, skyBands, sunAt } from './sun.js';
 import { UNIT, itemPx, petPx, petW, reach, warm } from './pixel.js';
 
 const top = y => 67 + y * 27, z = y => 10 + Math.round(y * 100);
-const thing = (id, f, p, mine, label) => `<${mine ? 'button type="button"' : 'div'} class="thing t-${id}" data-id="${id}"${mine ? ` aria-label="${label}"` : ''} style="--w:${f.w};left:${p.x}%;top:${top(p.y)}%;z-index:${z(p.y)}">${itemPx(id === 'bed' ? p.id : id)}</${mine ? 'button' : 'div'}>`;
+const thing = (id, f, p, mine, label) => `<${mine ? 'button type="button"' : 'div'} class="thing t-${id}" data-id="${id}"${mine ? ` aria-label="${label}"` : ''} style="--w:${f.w};left:${p.x}%;top:${top(p.y)}%;z-index:${z(p.y)}">${itemPx(id)}</${mine ? 'button' : 'div'}>`;
 const OPENS = { wardrobe: '옷장, 누르면 옷과 장신구 가게', food: '밥그릇, 누르면 간식 가게', bed: '펫의 자리, 누르면 집과 장난감 가게', water: '물그릇' };
 
 export class Scene {
@@ -20,7 +21,7 @@ export class Scene {
     const key = JSON.stringify(home); if (key === this.fkey) return; this.fkey = key;
     const m = this.mine;
     this.q('.things').innerHTML = ['wardrobe', 'food', 'water'].map(k => thing(k, FURN[k], home[k], m, OPENS[k])).join('')
-      + thing('bed', home.bedId === 'bed' ? FURN.bed : GOODS[home.bedId], { ...home.bed, id: home.bedId }, m, OPENS.bed) + home.toys.map(t => thing(t.id, GOODS[t.id], t, m, GOODS[t.id].name + ', 쉬는 시간에 누르면 놀아 주기')).join('');
+      + home.beds.map(b => thing(b.id, bedOf(b.id), b, m, b.id === 'bed' ? OPENS.bed : bedOf(b.id).name + ', 누르면 집과 장난감 가게')).join('') + home.toys.map(t => thing(t.id, GOODS[t.id], t, m, GOODS[t.id].name + ', 쉬는 시간에 누르면 놀아 주기')).join('');
     this.away();
   }
   // pet: {kind, coat, name, stage, wear, seed}
@@ -46,9 +47,9 @@ export class Scene {
   away() { for (const e of this.root.querySelectorAll('.thing')) e.classList.toggle('gone', e.dataset.id === this.toy); }   // 갖고 노는 장난감은 펫 그림에 함께 그려진다
   spot(p) {
     // 밥 먹을 때는 그릇 왼쪽에, 장난감은 앞발 앞에 오도록 비켜 선다. 자리에서는 올라앉는다
-    const w = +this.el.style.getPropertyValue('--w') || 1, bed = p.seat ? (this.home.bedId === 'bed' ? FURN.bed : GOODS[this.home.bedId]) : null;
-    let dx = p.bowl ? -.42 * w : p.toy ? -reach(this.pet.stage, p.toy) / UNIT : 0;
-    if (dx && p.x / 100 * this.root.clientWidth + (dx - .45 * w) * this.u() < 0) dx = -dx;   // 왼쪽이 좁으면 오른쪽에 선다
+    const w = +this.el.style.getPropertyValue('--w') || 1, bed = p.seat ? bedOf(p.bed) : null;
+    let dx = p.bowl ? -.42 * w : p.toy ? -reach(this.pet.stage, p.toy) / UNIT : bed ? bed.dx ?? .07 : 0;   // 자는 그림은 머리가 왼쪽에 있어 조금 오른쪽에 눕힌다
+    if (dx < 0 && !bed && p.x / 100 * this.root.clientWidth + (dx - .45 * w) * this.u() < 0) dx = -dx;   // 왼쪽이 좁으면 오른쪽에 선다
     return { x: p.x, y: Math.min(1, p.y + (p.seat ? .012 : 0)), dx, up: bed ? bed.seat : 0 };
   }
   go(p, now) {
@@ -59,7 +60,7 @@ export class Scene {
     this.at = s;
     const face = p.bowl || p.toy ? 1 : 0;
     const arrive = () => {
-      if (face) this.face(s.dx > 0 ? -1 : 1);
+      if (face) this.face(s.dx > 0 ? -1 : 1); else if (p.seat) this.face(1);
       this.place(s, 0); this.draw(p.act === 'walk' ? 'sit' : p.toy ? 'play-' + p.toy : p.act, p.toy);
       if (p.x2 != null) this.timer = setTimeout(() => { if (this.key === p.key) { const q = { ...p, act: 'sit', x: p.x2, x2: null }; this.key = ''; this.go(q); } }, 7000);
       p.done?.();

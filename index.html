@@ -23,7 +23,8 @@
     <div class="left">
       <button type="button" id="purse" title="출석과 코인"><svg class="coin" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><defs><clipPath id="coinclip"><path d="M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2Z"/></clipPath></defs><path d="M4 0h4v1h2v1h1v2h1v4h-1v2h-1v1H8v1H4v-1H2v-1H1V8H0V4h1V2h1V1h2Z" fill="#a86a10"/><path d="M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2Z" fill="#fff3cf"/><g clip-path="url(#coinclip)"><rect id="gauge" x="0" y="11" width="12" height="12" fill="#f7c948"/></g><path d="M5 3h2v6H5Z" fill="#d99a1c"/></svg><span class="coins">0</span></button>
       <a class="btn round" href="#me" id="meBtn" aria-label="프로필과 친구" title="프로필과 친구"><span class="face" id="meFace"></span><b class="badge" id="badge" hidden></b></a>
-      <button type="button" class="round" id="lookBtn" aria-label="설정" title="설정: 벽지 색, 모드, 종소리" aria-expanded="false" aria-controls="look"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h7M17 7h3M4 17h3M13 17h7"/><rect x="11" y="4" width="6" height="6"/><rect x="7" y="14" width="6" height="6"/></svg></button>
+      <a class="btn round" href="#rank" id="rankBtn" aria-label="랭킹" title="랭킹" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v6a5 5 0 0 1-10 0ZM7 6H3v2a4 4 0 0 0 4 4M17 6h4v2a4 4 0 0 1-4 4M12 15v4M7 20h10"/></svg></a>
+      <button type="button" class="round" id="lookBtn" aria-label="설정" title="설정: 테마, 모드, 종소리" aria-expanded="false" aria-controls="look"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h7M17 7h3M4 17h3M13 17h7"/><rect x="11" y="4" width="6" height="6"/><rect x="7" y="14" width="6" height="6"/></svg></button>
     </div>
     <button type="button" id="wxBtn" aria-expanded="false" aria-controls="wx"><b id="temp"></b><span id="place">지역 설정</span></button>
   </header>
@@ -36,12 +37,13 @@
   </div>
 
   <div class="pop" id="look" role="dialog" aria-label="설정" hidden>
-    <h2>벽지와 창밖 색</h2><div id="hues"></div>
+    <h2>테마</h2><a class="btn" href="#theme" id="toTheme">테마 색 바꾸기</a>
     <h2>모드</h2><div id="modes">
       <button type="button" data-m="light"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600 19 19M5 19l1.400-1.400M17.600 6.400 19 5"/></svg>라이트</button>
       <button type="button" data-m="dark"><svg class="i" viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg>다크</button>
     </div>
     <h2>종소리</h2><a class="btn" href="#sound" id="toSound"><span id="bellNow"></span></a>
+    <h2 class="gap">도움말</h2><button type="button" class="wide" id="tourAgain">버튼 설명 다시 보기</button>
   </div>
   <div class="pop right" id="wx" role="dialog" aria-label="날씨와 지역" hidden>
     <p id="wxNow">지역을 정하면 그곳의 기온이 나오고 창밖 날씨가 바뀝니다.</p>
@@ -139,6 +141,23 @@
   </div>
 </div></section>
 
+<section class="view" id="theme" hidden aria-labelledby="themeh"><div class="page narrow">
+  <nav><a class="btn back" href="#clock">방으로</a></nav>
+  <h1 id="themeh">테마</h1><p class="lead">버튼과 화면, 벽지 색을 한꺼번에 바꿉니다. 누르면 바로 바뀝니다.</p>
+  <ul id="themes"></ul>
+  <h2>내 테마</h2><ul id="myThemes"></ul>
+  <button type="button" class="wide" id="themeNew">새 테마 만들기</button>
+  <form id="themeForm" hidden novalidate>
+    <h2 id="themeTitle"></h2><div id="themeSee" aria-hidden="true"></div>
+    <label for="tName">이름</label><input id="tName" maxlength="12" autocomplete="off" placeholder="나만의 색">
+    <div class="two"><div><label for="tPop">버튼과 화면</label><input type="color" id="tPop"></div><div><label for="tHue">벽지와 창밖</label><input type="color" id="tHue"></div></div>
+    <button type="button" class="wide" id="mix">아무 색이나 섞어 보기</button>
+    <p class="fine">글자가 잘 보이도록 밝기는 자동으로 맞춥니다. 어두운 색을 골라도 벽지는 은은하게 칠해집니다.</p>
+    <div class="row wrap"><button class="main">저장하고 쓰기</button><button type="button" id="tCancel">취소</button></div>
+  </form>
+  <h2>벽지만 바꾸기</h2><div id="hues"></div>
+</div></section>
+
 <section class="view" id="sound" hidden aria-labelledby="soundh"><div class="page narrow">
   <nav><a class="btn back" href="#clock">방으로</a></nav>
   <h1 id="soundh">종소리</h1><p class="lead">교시와 쉬는 시간이 끝날 때마다 울립니다. 이 페이지가 열려 있어야 울리고, 다른 탭을 보고 있어도 울립니다.</p>
@@ -167,11 +186,40 @@
   </form>
 </div></section>
 
+<section class="view" id="rank" hidden aria-labelledby="rankh"><div class="page narrow">
+  <nav><a class="btn back" href="#clock">방으로</a></nav>
+  <h1 id="rankh">랭킹</h1><p class="lead">공부한 시간이 긴 순서로 10위까지 보여 줍니다. 이름을 누르면 그 사람의 방을 볼 수 있습니다.</p>
+  <p id="rankLogin" class="note">로그인하면 랭킹을 볼 수 있습니다. <a href="#me">로그인하러 가기</a></p>
+  <div id="rankIn" class="note" hidden><p>참여하면 로그인한 모든 사용자가 내 <b>이름, 사진, 아이디, 공부 시간, 방과 펫</b>을 볼 수 있습니다. 할 일, 지역, 시간표는 보이지 않습니다. 언제든지 나갈 수 있습니다.</p><button type="button" class="main" id="rankJoin">랭킹 참여하기</button></div>
+  <div id="rankBox" hidden>
+    <div class="tabs" role="group" aria-label="랭킹 종류"><button type="button" id="rankDay">하루</button><button type="button" id="rankWeek">주간</button></div>
+    <p id="rankWhen"></p>
+    <ol id="ranks" aria-live="polite"></ol>
+    <h2>1위 상</h2>
+    <p>하루 랭킹 <b>7일 연속</b> 1위는 500코인, 주간 랭킹 <b>4주 연속</b> 1위는 3000코인을 받습니다.</p>
+    <p id="rankRun" hidden></p>
+    <p class="fine">하루는 새벽 4시에, 한 주는 월요일에 바뀝니다. 늦게 들어오는 기록까지 받은 뒤 순위를 확정하므로 상은 마지막 날이 지나고 하루쯤 뒤에 들어옵니다. 시간이 같으면 함께 1위이고, 상을 받으면 처음부터 다시 셉니다.</p>
+    <div id="rankOff" hidden><button type="button" id="rankQuit">랭킹에서 나가기</button></div>
+  </div>
+</div></section>
+
+<section class="view" id="visit" hidden aria-labelledby="visith">
+  <nav><a class="btn back" href="#rank">랭킹으로</a><h1 id="visith"></h1></nav>
+  <div id="visitBox"></div>
+  <p id="visitPet"></p>
+</section>
+
 <section class="view" id="room" hidden aria-labelledby="roomh">
   <nav><a class="btn back" href="#clock">방으로</a><h1 id="roomh"></h1><button type="button" id="retitle" hidden>이름</button><button type="button" id="more">초대</button><button type="button" id="leave">나가기</button></nav>
   <div id="tiles"></div>
   <div class="keys"><button type="button" class="main play" data-press="play"></button><button type="button" class="main skip" data-press="skip"><span>지금 시작</span></button></div>
 </section>
+
+<div id="tour" role="dialog" aria-modal="true" aria-labelledby="tourT" aria-describedby="tourX" hidden>
+  <svg class="veil" aria-hidden="true"><path fill-rule="evenodd"/></svg><svg class="veil ring" aria-hidden="true"><path class="ring"/></svg>
+  <div id="tourBox"><div id="tourTop"><div id="tourPet"></div><h2 id="tourT" tabindex="-1"></h2></div><p id="tourX"></p><div id="tourDots" aria-hidden="true"></div>
+  <div class="row"><button type="button" id="tourSkip">건너뛰기</button><button type="button" id="tourBack">이전</button><button type="button" class="main" id="tourNext">다음</button></div></div>
+</div>
 
 <dialog id="dlg"><form method="dialog"><p id="dlgText"></p><div id="dlgBody"></div><div class="row"><button value="no" id="dlgNo">취소</button><button value="yes" class="main" id="dlgYes">확인</button></div></form></dialog>
 <dialog id="attend" aria-labelledby="attendT"><form method="dialog"><h2 id="attendT"></h2><p id="attendGain"></p><ul id="stamps"></ul><p id="attendWhy" class="fine"></p><p id="attendNext" class="fine"></p><p class="fine">공부 1분마다 1코인, 출석하는 날마다 50코인이 쌓입니다.</p><button class="main wide">확인</button></form></dialog>

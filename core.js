@@ -19,6 +19,31 @@ export const PER_COIN = 60;      // 공부 60초 = 1코인
 
 // 색: 이름, 색상각, 채도 배율, 교시마다 색상각이 움직이는 폭
 export const HUES = { sky: ['하늘색', 235, 1, .8], green: ['초록색', 155, 1, .7], purple: ['보라색', 304, 1, .35], gray: ['회색', 255, .15, 1] };
+// 벽지 색은 위의 이름이거나 직접 고른 #rrggbb 다. 밝기는 글자가 잘 보이도록 정해진 값을 쓰고 색상과 진하기만 따른다
+export const isHex = x => typeof x === 'string' && /^#[0-9a-f]{6}$/.test(x);
+export const cleanHue = x => isHex(x) || Object.hasOwn(HUES, x) ? x : 'sky';
+const light = x => { x /= 255; return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }, rgb = x => [1, 3, 5].map(i => light(parseInt(x.slice(i, i + 2), 16)));
+export function toLch(hex) {
+  const [R, G, B] = rgb(hex), l = Math.cbrt(.4122214708 * R + .5363325363 * G + .0514459929 * B), m = Math.cbrt(.2119034982 * R + .6806995451 * G + .1073969566 * B), s = Math.cbrt(.0883024619 * R + .2817188376 * G + .6299787005 * B);
+  const a = 1.9779984951 * l - 2.428592205 * m + .4505937099 * s, b = .0259040371 * l + .7827717662 * m - .808675766 * s;
+  return [.2104542553 * l + .793617785 * m - .0040720468 * s, Math.hypot(a, b), (Math.atan2(b, a) * 180 / Math.PI + 360) % 360];
+}
+const hueOf = x => { if (!isHex(x)) return HUES[cleanHue(x)]; const [, c, h] = toLch(x); return ['', h, Math.min(1.9, c / .06), .3]; };
+
+// ── 테마 ── pop 버튼 색, hue 벽지 색. 나머지 색은 버튼 색에서 만든다
+export const POP0 = '#ff9fb0';
+export const THEMES = [
+  ['딸기우유', POP0, 'sky'], ['벚꽃', '#f4a6cb', '#f9c9dc'], ['복숭아', '#ffab8a', '#ffd0b0'], ['레몬 버터', '#f5cf5c', '#f8e39a'], ['말차 라떼', '#a9cf86', 'green'],
+  ['민트초코', '#86d6c0', '#aee6d6'], ['소다', '#8cc5f2', 'sky'], ['라벤더', '#bda6f0', 'purple'], ['초코 쿠키', '#cf9c70', '#e8cfb2'], ['구름', '#b6bfcd', 'gray'],
+].map(([name, pop, hue]) => ({ name, pop, hue }));
+export const cleanTheme = x => ({ name: String(x?.name || '내 테마').slice(0, 12), pop: isHex(x?.pop) ? x.pop : POP0, hue: cleanHue(x?.hue) });
+export const MINE = 20;   // 만들 수 있는 테마 수
+// 버튼 위의 글자는 더 잘 보이는 쪽(짙은 색 / 흰색)으로 고른다
+export function themeColors(pop, dark) {
+  const [L, c, h] = toLch(pop), k = Math.min(1, c / .1), o = (l, x) => `oklch(${l} ${(x * k).toFixed(4)} ${h.toFixed(1)})`, [R, G, B] = rgb(pop), Y = .2126 * R + .7152 * G + .0722 * B;
+  const ui = dark ? { base: o(.25, .022), back: o(.325, .032), fill: o(.42, .045), ink: o(.96, .014), panel: o(.34 - .05, .027) } : { base: o(.982, .013), back: o(.95, .032), fill: o(.905, .058), ink: o(.34, .035), panel: o(.995, .004) };
+  return { ...ui, pop, pop2: `oklch(${dark ? Math.max(.72, L).toFixed(3) : Math.min(.6, L).toFixed(3)} ${Math.min(.16, c * 1.25).toFixed(4)} ${h.toFixed(1)})`, on: (Y + .05) / .062 >= 4.6 ? '#241a20' : 1.05 / (Y + .05) >= 4.5 ? '#ffffff' : '#000000' };
+}
 // 교시마다 색상각과 밝기를 조금씩 바꾼다
 const SHIFT = [[0, 0], [-16, 0], [-28, 0], [8, -.008], [20, -.012], [28, -.016], [10, -.024], [4, -.036]];
 
@@ -115,6 +140,18 @@ export function at(log, t, plan = BASE) {
 // 친구가 보낸 시간표도 형식에 맞게
 export const cleanPlan = p => { const s = cleanSystem(p || BASE), sec0 = x => Number.isFinite(x) ? Math.min(DAY_END, Math.max(0, x)) : 0; return { ...s, from: sec0(p?.from), base: sec0(p?.base), anchor: Number.isFinite(p?.anchor) ? sec0(p.anchor) : null }; };
 
+// ── 랭킹 ── 한 주는 월요일에 시작한다. 어느 나라에서든 그날이 끝나고 늦은 기록까지 들어온 뒤(날짜 + 40시간) 순위가 굳는다
+export const WIN = { daily: { need: 7, coin: 500, span: 1, back: 16 }, weekly: { need: 4, coin: 3000, span: 7, back: 9 } }, HOUR = 3600000;
+export const shiftDay = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 24 * HOUR).toISOString().slice(0, 10);
+export const weekOf = d => shiftDay(d, -((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7));
+export const isSettled = (kind, key, now = Date.now()) => now >= Date.parse(key + 'T00:00:00Z') + ((WIN[kind].span - 1) * 24 + 40) * HOUR;
+// 1위를 이어 간 횟수를 세어 상을 정한다. won: 오래된 것부터 [날짜, 1위였는지]. 상을 받으면 0부터 다시 센다
+export function streakPrizes(kind, won, prize) {
+  const p = kind[0], last = Object.keys(prize).filter(k => k[0] === p).sort().at(-1)?.slice(1) || '', add = {}; let run = 0;
+  for (const [d, ok] of won) { if (d <= last) continue; run = ok ? run + 1 : 0; if (run === WIN[kind].need) { add[p + d] = WIN[kind].coin; run = 0; } }
+  return { run, add };
+}
+
 // ── 출석 ── 하루 50코인, 연속 5n일째마다 100n코인을 더 준다. 끊기면 1일째부터 다시 센다
 export const DAILY = 50, EVERY = 5, BONUS = 100;
 const dayNo = d => Math.round(Date.parse(d + 'T00:00:00Z') / 86400000);
@@ -130,7 +167,7 @@ export function attendance(map, today) {
 
 // 색 테마는 벽지(방)와 창밖 화면의 색을 정한다. base 바탕, fill 차오르는 색, back 뒤 물결, ink 창밖 글자, floor 바닥
 export function palette(look, v) {
-  const [, H, C, S] = HUES[look.hue] || HUES.sky, dark = look.mode === 'dark', rest = v.kind !== 'class';
+  const [, H, C, S] = hueOf(look.hue), dark = look.mode === 'dark', rest = v.kind !== 'class';
   const [dh, dl] = rest ? [0, 0] : SHIFT[v.i % SHIFT.length], h = H + dh * S;
   const ok = (l, c) => `oklch(${l} ${(c * C).toFixed(4)} ${h})`, L = x => (x + dl).toFixed(3);
   return dark
@@ -141,8 +178,11 @@ export function palette(look, v) {
 // ── 저장 상태 ── at 마지막 수정 시각, days 오늘 버튼 기록과 돌봄, bank 지난날 공부한 초
 // pet 펫, love 날짜별 교류 점수, owned 산 물건, bought/used 산 간식과 먹인 간식 수, home 가구 자리
 // attend 출석한 날짜, bell 종소리
+// themes 만든 테마, look.pop 지금 버튼 색(없으면 처음 색)
+// intro 버튼 설명: todo 볼 차례, done 봄
+// rank 랭킹 참여 여부, prize 랭킹으로 받은 코인(d+날짜, w+월요일)
 // systems 만든 시간표, sys 고른 시간표, todos 할 일
-export const blank = () => ({ at: 0, systems: {}, sys: 'base', todos: {}, attend: {}, bell: { id: 'school', vol: .6 }, days: {}, bank: {}, pet: null, love: {}, owned: {}, bought: {}, used: {}, home: {}, look: { hue: 'sky', mode: 'light' }, region: null });
+export const blank = () => ({ at: 0, rank: false, prize: {}, intro: '', themes: {}, systems: {}, sys: 'base', todos: {}, attend: {}, bell: { id: 'school', vol: .6 }, days: {}, bank: {}, pet: null, love: {}, owned: {}, bought: {}, used: {}, home: {}, look: { hue: 'sky', mode: 'light', pop: '' }, region: null });
 export const clone = o => JSON.parse(JSON.stringify(o));
 const sorted = o => Array.isArray(o) ? o.map(sorted) : o && typeof o === 'object' ? Object.keys(o).sort().map(k => [k, sorted(o[k])]) : o;
 export const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
@@ -152,7 +192,8 @@ export function merge(a, b) {
   m.days = { ...o.days, ...n.days };
   m.owned = { ...o.owned, ...n.owned };
   m.attend = { ...o.attend, ...n.attend };
-  for (const k of ['systems', 'todos']) { m[k] = { ...o[k], ...n[k] }; for (const d in o[k]) if (n[k]?.[d] && (o[k][d].at || 0) > (n[k][d].at || 0)) m[k][d] = o[k][d]; }
+  m.prize = { ...o.prize, ...n.prize };
+  for (const k of ['systems', 'todos', 'themes']) { m[k] = { ...o[k], ...n[k] }; for (const d in o[k]) if (n[k]?.[d] && (o[k][d].at || 0) > (n[k][d].at || 0)) m[k][d] = o[k][d]; }
   for (const k of ['bank', 'love', 'bought', 'used']) { m[k] = { ...o[k], ...n[k] }; for (const d in o[k]) m[k][d] = Math.max(o[k][d], m[k][d]); }
   m.pet = a.pet && b.pet ? (a.pet.born === b.pet.born ? (n.pet.breed || !o.pet.breed ? n : o) : a.pet.born < b.pet.born ? a : b).pet : a.pet || b.pet;
   return clone(m);
@@ -165,20 +206,25 @@ export function homeOf(st) {
   const on = Object.keys(st.owned || {}).filter(k => GOODS[k] && st.owned[k].on && (!st.pet || k[0] === st.pet.kind[0]));
   const h = Object.fromEntries(Object.keys(HOME0).map(k => [k, spot(st.home?.[k], HOME0[k])]));
   const p = st.pet?.name || '', c = (p.charCodeAt(p.length - 1) - 0xac00) % 28, name = String(st.home?.name || '').slice(0, 12) || (p ? p + (c > 0 ? '이네' : '네') + ' 공부방' : '');
-  return { ...h, name, bedId: on.find(k => GOODS[k].type === 'home') || 'bed', toys: on.filter(k => GOODS[k].type === 'toy').map(id => ({ id, ...spot(st.owned[id], { x: 60, y: .5 }) })) };
+  // 방석과 집은 여러 개 놓을 수 있다. 자리를 따로 정하지 않은 집은 예전처럼 방석 자리에 둔다
+  const beds = on.filter(k => GOODS[k].type === 'home').sort().map(id => ({ id, ...spot(st.owned[id], h.bed) }));
+  if (!beds.length || st.home?.bed?.on) beds.push({ id: 'bed', ...h.bed });
+  // bed와 bedId는 아직 예전 화면을 쓰는 친구를 위해 함께 보낸다
+  return { ...h, bed: { x: beds[0].x, y: beds[0].y }, name, bedId: beds[0].id, beds, toys: on.filter(k => GOODS[k].type === 'toy').map(id => ({ id, ...spot(st.owned[id], { x: 60, y: .5 }) })) };
 }
 export const wearOf = st => Object.keys(st.owned).filter(k => GOODS[k]?.type === 'wear' && st.owned[k].on && k[0] === st.pet?.kind[0]);
 
 // 친구가 보낸 화면은 믿을 수 없는 값이므로 형식에 맞는 것만 남긴다
 export function safeScreen(r) {
   const p = r.pet, kind = p && typeof p.kind === 'string' && Object.hasOwn(KIND, p.kind) ? p.kind : null, ids = (a, type) => (Array.isArray(a) ? a : []).filter(k => typeof k === 'string' && GOODS[k]?.type === type && k[0] === kind?.[0]);
-  const h = r.home || {};
+  const h = r.home || {}, bed = spot(h.bed, HOME0.bed), bedId = ids([h.bedId], 'home')[0] || 'bed';
+  const beds = (Array.isArray(h.beds) ? h.beds : []).filter(b => b && (b.id === 'bed' || ids([b.id], 'home').length)).slice(0, 10).map(b => ({ id: b.id, ...spot(b, HOME0.bed) }));
   return {
     day: typeof r.day === 'string' ? r.day : '', tz: num(r.tz, -840, 720, 0), seen: num(r.seen, 0, 9e15),
     log: (Array.isArray(r.log) ? r.log : []).filter(e => e && Number.isFinite(e.t) && ['pause', 'resume', 'stop', 'skip', 'fresh'].includes(e.k) && (!['stop', 'skip'].includes(e.k) || (Number.isInteger(e.i) && e.i >= 0 && e.i < 24))).slice(0, 300),
     plan: cleanPlan(r.plan),
-    look: { hue: HUES[r.hue] ? r.hue : 'sky', mode: r.mode === 'dark' ? 'dark' : 'light' },
+    look: { hue: cleanHue(r.hue), mode: r.mode === 'dark' ? 'dark' : 'light' },
     pet: kind ? { ...cleanLook(p), name: String(p.name || '').slice(0, 8), stage: STAGES[p.stage] ? p.stage : 0, wear: ids(p.wear, 'wear').slice(0, 4), seed: String(p.seed || '').slice(0, 20) } : null,
-    home: { ...Object.fromEntries(Object.keys(HOME0).map(k => [k, spot(h[k], HOME0[k])])), name: String(h.name || '').slice(0, 14), bedId: ids([h.bedId], 'home')[0] || 'bed', toys: (Array.isArray(h.toys) ? h.toys : []).filter(t => t && ids([t.id], 'toy').length).slice(0, 8).map(t => ({ id: t.id, ...spot(t, { x: 60, y: .5 }) })) },
+    home: { ...Object.fromEntries(Object.keys(HOME0).map(k => [k, spot(h[k], HOME0[k])])), name: String(h.name || '').slice(0, 14), bedId, beds: beds.length ? beds : [{ id: bedId, ...bed }], toys: (Array.isArray(h.toys) ? h.toys : []).filter(t => t && ids([t.id], 'toy').length).slice(0, 8).map(t => ({ id: t.id, ...spot(t, { x: 60, y: .5 }) })) },
   };
 }

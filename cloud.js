@@ -177,8 +177,23 @@ export function openRoom(rid) {
   if (rid) roomOff = F.onSnapshot(F.collection(db, 'rooms', rid, 'screens'), s => { C.screens = new Map(s.docs.map(d => [d.id, d.data()])); changed(); }, () => {});
 }
 
+// ── 랭킹 ── daily/날짜/users/사용자, weekly/월요일/users/사용자 에 공부한 초만 올린다. boards/사용자 에는 보여 줄 방을 둔다
+export async function topOf(kind, key, n = 10) {
+  const s = await F.getDocs(F.query(F.collection(db, kind, key, 'users'), F.orderBy('sec', 'desc'), F.limit(n)));
+  if (s.metadata.fromCache) throw { code: 'unavailable' };
+  return s.docs.map(d => ({ uid: d.id, sec: Number(d.data().sec) || 0 })).filter(r => r.sec > 0);
+}
+export const scoreOf = async (kind, key) => { const s = await F.getDoc(ref(kind, key, 'users', C.uid)); return s.exists() ? Number(s.data().sec) || 0 : 0; };
+export const sendScore = (kind, key, sec) => closing ? null : F.setDoc(ref(kind, key, 'users', C.uid), { sec });
+export const sendBoard = data => closing ? null : F.setDoc(ref('boards', C.uid), data);
+export const boardOf = async uid => { const s = await F.getDoc(ref('boards', uid)); return s.exists() ? s.data() : null; };
+export async function clearRank({ daily, weekly }) {
+  const list = [ref('boards', C.uid), ...daily.map(d => ref('daily', d, 'users', C.uid)), ...weekly.map(w => ref('weekly', w, 'users', C.uid))];
+  for (let i = 0; i < list.length; i += 400) { const b = F.writeBatch(db); for (const x of list.slice(i, i + 400)) b.delete(x); await b.commit(); }
+}
+
 // ── 계정 삭제: 남긴 것을 모두 지운 뒤 계정을 없앤다 ──
-export async function removeAccount(pw) {
+export async function removeAccount(pw, ranks) {
   const u = auth.currentUser, uid = u.uid, id = loginId();
   await F.reauthenticateWithCredential(u, F.EmailAuthProvider.credential(u.email, pw));
   for (const r of [...C.rooms]) await leaveRoom(r.id);
@@ -186,6 +201,7 @@ export async function removeAccount(pw) {
   for (const f of [...C.friends]) await unfriend(f);
   for (const r of [...C.incoming, ...C.outgoing]) await dropRequest(r);
   closing = true;
+  if (ranks) await clearRank(ranks);
   await F.deleteDoc(ref('states', uid));
   await F.deleteDoc(ref('profiles', uid));
   await F.deleteDoc(ref('ids', id));

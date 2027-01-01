@@ -79,6 +79,9 @@ const WEAR = {
 // ── 가구와 상점 물건 그림 ── vb: 그림 크기, w: 방에서의 너비, seat: 펫이 올라앉는 높이
 const cushion = (a, b, c) => `<ellipse cx="80" cy="54" rx="78" ry="17" fill="${b}"/><path d="M4 42C4 22 40 14 80 14S156 22 156 42 122 64 80 64 4 60 4 42Z" fill="${a}"/><ellipse cx="80" cy="36" rx="56" ry="13" fill="${c}"/><path d="M80 32v8M76 36h8" stroke="${b}" stroke-width="2.500" stroke-linecap="round"/>`;
 const cake = (a, b, top) => `<ellipse cx="32" cy="54" rx="27" ry="6" fill="#dfe5ee"/><path d="M10 30H54V48C54 56 10 56 10 48Z" fill="${a}"/><path d="M10 30C10 20 54 20 54 30V35C50 41 46 41 43 35 39 43 34 43 31 35 27 42 22 42 19 35 16 40 12 39 10 35Z" fill="${b}"/>${top}`;
+// dx: 펫이 누울 때 가운데에서 옆으로 비키는 정도
+const cush = (name, a, b, c) => ({ name, price: 60, w: 1.12, seat: .2, vb: '0 0 160 72', art: cushion(a, b, c) });
+const CUSHIONS = { sky: ['하늘 방석', '#a9cdec', '#7fa9d0', '#d8eafa'], sun: ['노란 방석', '#f7d774', '#dcb344', '#fdf0c0'], leaf: ['연두 방석', '#b5d99a', '#8cb96e', '#e0f2d2'] };
 export const FURN = {
   wardrobe: { name: '옷장', w: .98, vb: '0 0 120 176', art: '<rect x="10" y="164" width="12" height="12" rx="3" fill="#8a5b36"/><rect x="98" y="164" width="12" height="12" rx="3" fill="#8a5b36"/><rect x="4" y="10" width="112" height="158" rx="9" fill="#c98d55"/><rect y="4" width="120" height="13" rx="6" fill="#dba468"/><rect x="11" y="24" width="47" height="100" rx="5" fill="#e2b079"/><rect x="62" y="24" width="47" height="100" rx="5" fill="#e2b079"/><rect x="18" y="32" width="33" height="84" rx="4" fill="#d59f64"/><rect x="69" y="32" width="33" height="84" rx="4" fill="#d59f64"/><circle cx="53" cy="78" r="3" fill="#7a4d2b"/><circle cx="67" cy="78" r="3" fill="#7a4d2b"/><rect x="11" y="130" width="98" height="30" rx="5" fill="#e2b079"/><rect x="48" y="142" width="24" height="5" rx="2.500" fill="#7a4d2b"/>' },
   food: { name: '밥그릇', w: .44, vb: '0 0 90 52', art: '<g class="kibble"><ellipse cx="45" cy="16" rx="30" ry="11" fill="#9c6437"/><g fill="#b87c49"><circle cx="30" cy="12" r="5"/><circle cx="43" cy="8" r="5.500"/><circle cx="57" cy="11" r="5"/><circle cx="36" cy="17" r="5"/><circle cx="51" cy="17" r="5"/></g></g><path d="M9 17C9 27 81 27 81 17L88 44C89 53 1 53 2 44Z" fill="#ef6f6c"/><path d="M4 38C20 47 70 47 86 38L88 44C89 53 1 53 2 44Z" fill="#d9534f"/><path d="M38 34c-6-5-1-11 3-7l4 3 4-3c4-4 9 2 3 7l-7 6Z" fill="#fff"/>' },
@@ -86,12 +89,13 @@ export const FURN = {
   bed: { name: '방석', w: 1.12, seat: .2, vb: '0 0 160 72', art: cushion('#f3b8c4', '#dd8fa0', '#fbdbe1') },
 };
 const HOMES = {
+  ...Object.fromEntries(['d', 'c'].flatMap(k => Object.entries(CUSHIONS).map(([id, x]) => [k + '-' + id, cush(...x)]))),
   'd-bed': { name: '포근한 침대', price: 150, w: 1.3, seat: .22, vb: '0 0 170 84', art: '<path d="M6 40C6 6 40 2 85 2S164 6 164 40V62C164 80 6 80 6 62Z" fill="#7d9cc9"/><ellipse cx="85" cy="44" rx="62" ry="20" fill="#f4ead8"/><path d="M6 46C22 72 148 72 164 46V64C164 84 6 84 6 64Z" fill="#93b0d9"/><path d="M85 66l-5-4c-4-4 1-8 5-4 4-4 9 0 5 4Z" fill="#fff"/>' },
   'd-tent': { name: '티피 텐트', price: 300, w: 1.25, seat: .06, vb: '0 0 170 190', art: '<path d="M78 12 66 0M92 12 104 0M85 14V0" stroke="#a8743f" stroke-width="6" stroke-linecap="round"/><path d="M85 8 164 184H6Z" fill="#f7efe0"/><path d="M85 8 6 184H40Z" fill="#e8dcc4"/><path d="M85 70 124 184H46Z" fill="#5d4c40"/><path d="M85 70 46 184H30C52 150 72 110 85 70ZM85 70 124 184H140C118 150 98 110 85 70Z" fill="#ef8f6b"/><path d="M48 92 66 78 85 90 104 78 122 92" stroke="#ef8f6b" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>' },
   'd-house': { name: '빨간 지붕 집', price: 450, w: 1.38, seat: .05, vb: '0 0 180 180', art: '<rect x="22" y="72" width="136" height="104" rx="4" fill="#e7bd84"/><path d="M22 98H158M22 124H158M22 150H158" stroke="#d3a467" stroke-width="3"/><path d="M52 176V128C52 84 128 84 128 128V176Z" fill="#54402f"/><path d="M90 6 176 76C180 82 172 90 164 86L90 30 16 86C8 90 0 82 4 76Z" fill="#d9534f"/><path d="M90 30 164 86 158 88V84L90 36 22 84V88L16 86Z" fill="#b93f3c"/><rect x="66" y="58" width="48" height="20" rx="5" fill="#fff6e6"/><path d="M76 68h28" stroke="#c98d55" stroke-width="4" stroke-linecap="round"/>' },
   'c-basket': { name: '바구니 침대', price: 150, w: 1.25, seat: .24, vb: '0 0 170 84', art: '<path d="M8 36C8 12 162 12 162 36L150 72C146 84 24 84 20 72Z" fill="#cf9a5c"/><ellipse cx="85" cy="34" rx="68" ry="16" fill="#fff1dc"/><path d="M12 48C40 62 130 62 158 48M16 62C44 74 126 74 154 62" stroke="#b27c40" stroke-width="4" fill="none"/><path d="M36 52 40 78M60 57 62 81M85 58V82M110 57 108 81M134 52 130 78" stroke="#b27c40" stroke-width="4"/>' },
   'c-cave': { name: '숨숨집', price: 300, w: 1.3, seat: .08, vb: '0 0 170 150', art: '<path d="M28 44 36 8C38 2 46 4 50 10L66 26ZM142 44 134 8C132 2 124 4 120 10L104 26Z" fill="#a9a3c9"/><path d="M85 16C140 16 164 60 164 102 164 136 140 148 85 148S6 136 6 102C6 60 30 16 85 16Z" fill="#bdb8da"/><path d="M85 60C116 60 130 84 130 108 130 134 112 142 85 142S40 134 40 108C40 84 54 60 85 60Z" fill="#4b4663"/><ellipse cx="85" cy="134" rx="44" ry="11" fill="#fbdbe1"/>' },
-  'c-tower': { name: '캣타워', price: 450, w: 1.2, seat: .56, vb: '0 0 160 210', art: '<rect x="6" y="194" width="148" height="16" rx="7" fill="#b98c5e"/><rect x="98" y="24" width="20" height="172" fill="#e6cfa8"/><path d="M98 40h20M98 54h20M98 68h20M98 126h20M98 140h20M98 154h20M98 168h20" stroke="#cfb184" stroke-width="4"/><rect x="28" y="106" width="18" height="90" fill="#e6cfa8"/><path d="M28 124h18M28 138h18M28 152h18M28 166h18" stroke="#cfb184" stroke-width="4"/><rect x="4" y="90" width="122" height="18" rx="9" fill="#8fb3d9"/><rect x="72" y="8" width="76" height="20" rx="10" fill="#8fb3d9"/><path d="M84 28V52" stroke="#a77" stroke-width="2.500"/><circle cx="84" cy="57" r="7" fill="#ef6f6c"/>' },
+  'c-tower': { name: '캣타워', price: 450, w: 1.3, seat: .93, dx: .01, vb: '0 0 160 210', art: '<rect x="6" y="194" width="148" height="16" rx="7" fill="#b98c5e"/><rect x="104" y="24" width="20" height="172" fill="#e6cfa8"/><path d="M104 40h20M104 54h20M104 68h20M104 126h20M104 140h20M104 154h20M104 168h20" stroke="#cfb184" stroke-width="4"/><rect x="24" y="106" width="18" height="90" fill="#e6cfa8"/><path d="M26 124h13M26 138h13M26 152h13M26 166h13" stroke="#cfb184" stroke-width="4"/><rect x="2" y="90" width="142" height="18" rx="9" fill="#8fb3d9"/><rect x="82" y="8" width="76" height="20" rx="10" fill="#8fb3d9"/><path d="M148 28V52" stroke="#a77" stroke-width="2.500"/><circle cx="148" cy="57" r="7" fill="#ef6f6c"/>' },
 };
 const TOYS = {
   'd-ball': { name: '테니스공', price: 60, w: .31, vb: '0 0 60 60', art: '<circle cx="30" cy="30" r="28" fill="#cfe24a"/><path d="M8 14C24 22 24 40 8 47M52 14C36 22 36 40 52 47" stroke="#fff" stroke-width="4" fill="none"/>' },
@@ -128,13 +132,14 @@ const rnd = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.ch
 const SLOT = 24;
 export function plan(v, t, pet, home) {
   const seed = pet.kind + pet.seed;
-  const bed = { act: 'sleep', x: home.bed.x, y: home.bed.y, seat: true, key: 'bed' };
-  if (v.kind === 'end') return v.since < 60 ? { act: 'happy', x: 50, y: .5, key: 'end' } : bed;
+  // 놓아 둔 방석과 집 가운데 하나를 골라 잔다. 한 번 잠들면 그 낮잠이 끝날 때까지 같은 자리다
+  const nap = k => { const b = home.beds[Math.floor(rnd(seed + 'bed' + k) * home.beds.length)]; return { act: 'sleep', x: b.x, y: b.y, bed: b.id, seat: true, key: ['bed', b.id, b.x, b.y].join(':') }; };
+  if (v.kind === 'end') return v.since < 60 ? { act: 'happy', x: 50, y: .5, key: 'end' } : nap('end');
   if ((v.kind === 'class' && !v.on) || v.idle) return { act: 'sit', x: 58, y: .5, key: 'wait' };
   if (v.kind === 'rest' && v.since != null && v.since < 32) return { act: 'eat', x: home.food.x, y: home.food.y, bowl: true, key: 'eat' + v.next };
   const n = Math.floor(t / SLOT), r = rnd(seed + n), spot = { x: 14 + rnd(seed + 'x' + n) * 72, y: .38 + rnd(seed + 'y' + n) * .34 };
   if (v.kind === 'rest') return r < .55 ? { act: 'sit', x: 42 + rnd(seed + 'x' + n) * 22, y: .48, key: 'r' + n } : { ...solo(home, r, spot, seed), key: 'r' + n };
-  if (rnd(seed + 'nap' + Math.floor(n / 4)) < .36) return bed;
+  if (rnd(seed + 'nap' + Math.floor(n / 4)) < .36) return nap(Math.floor(n / 4));
   if (r < .34) return { act: 'sit', ...spot, key: 's' + n };
   if (r < .82) return { ...solo(home, r, spot, seed), key: 'p' + n };
   return { act: 'walk', ...spot, x2: 14 + rnd(seed + 'z' + n) * 72, key: 'w' + n };
