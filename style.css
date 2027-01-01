@@ -117,7 +117,7 @@ button.thing:hover .px{filter:brightness(1.06)}
 .digits{position:absolute;inset:0;font-family:Galmuri,sans-serif;display:flex;align-items:center;justify-content:center;white-space:nowrap;pointer-events:none;z-index:200;font-size:clamp(46px,min(14.5vw,21vh),170px);font-weight:400;line-height:1;text-shadow:calc(var(--px)*-1) calc(var(--px)*-1) 0 var(--fill),calc(var(--px)*-1) 0 0 var(--fill),calc(var(--px)*-1) calc(var(--px)*1) 0 var(--fill),0 calc(var(--px)*-1) 0 var(--fill),0 calc(var(--px)*1) 0 var(--fill),calc(var(--px)*1) calc(var(--px)*-1) 0 var(--fill),calc(var(--px)*1) 0 0 var(--fill),calc(var(--px)*1) calc(var(--px)*1) 0 var(--fill)}
 .digits b{display:inline-block;width:.68em;font-weight:400;text-align:center}.digits small{font-size:.3em;margin:0 .85em 0 .1em;transform:translateY(.85em)}
 .digits small:last-child{margin-right:0}
-.off .digits{animation:blink 1.2s steps(8) infinite alternate}
+body.off #clock .digits,.tile.off .digits{animation:blink 1.2s steps(8) infinite alternate}
 @keyframes blink{from{opacity:1}to{opacity:.22}}
 header{position:absolute;top:var(--t);left:var(--l);right:var(--r);display:flex;justify-content:space-between;gap:8px;z-index:3}
 header .left{display:flex;gap:6px;flex:none}
@@ -271,4 +271,4 @@ video{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:16p
 @media(max-width:700px){#clock .window{top:calc(var(--t) + 104px);width:min(56%,42vh)}.peek{top:calc(var(--t) + 68px)}.sign{left:50%;top:calc(var(--t) + 134px + min(56vw,42vh)/1.75);max-width:80%}.wallclock{left:10.5%;top:calc(var(--t) + 124px)}.cal{left:89.5%;top:calc(var(--t) + 118px)}#todo{top:calc(var(--t) + 58px);max-height:calc(50% - 100px - var(--t))}#tray{flex-direction:column-reverse}}
 @media(max-width:560px){#room nav{flex-wrap:wrap}#room nav .back{margin-right:auto}#room h1{order:9;flex:1 0 100%}}
 @media(max-width:380px){#purse{padding:0 10px}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.off .digits{opacity:.45}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}body.off #clock .digits,.tile.off .digits{opacity:.45}}
