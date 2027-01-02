@@ -222,9 +222,9 @@ fieldset{margin:0 0 16px;padding:0;border:0}
 
 /* 종소리와 출석 */
 #toSound{width:100%;background:var(--fill)}#modes{margin-bottom:18px!important}
-#bells{margin:0 0 20px;padding:0;list-style:none}#bells li{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:3px solid var(--fill)}#bells b{flex:1;font:400 18px/1.3 Galmuri,sans-serif;overflow:hidden;text-overflow:ellipsis}
-#bells button{background:var(--back)}#bells .main{background:var(--pop)!important}
-#sound h2{margin:30px 0 12px;font-size:22px}#sound .fine{margin-top:12px}#sound .note{margin-bottom:20px}
+:is(#bells,#alarms){margin:0 0 20px;padding:0;list-style:none}:is(#bells,#alarms) li{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:3px solid var(--fill)}:is(#bells,#alarms) b{flex:1;font:400 18px/1.3 Galmuri,sans-serif;overflow:hidden;text-overflow:ellipsis}
+:is(#bells,#alarms) button{background:var(--back)}:is(#bells,#alarms) .main{background:var(--pop)!important}
+#sound h2,#nap h2{margin:30px 0 12px;font-size:22px}#sound .fine,#nap .fine{margin-top:12px}#sound .note{margin-bottom:20px}
 input[type=range]{width:100%;height:44px;accent-color:var(--ink)}
 .up{position:relative;display:inline-flex;align-items:center;height:48px;margin:0;padding:0 20px;background:var(--pop);color:var(--on);font:400 16px Galmuri,sans-serif;cursor:pointer}.up input{position:absolute;inset:0;opacity:0;cursor:pointer}.up:focus-within{outline:3px solid var(--ink);outline-offset:3px}
 #attend{text-align:center}#attend h2{font-size:26px;line-height:1.2}#attend #attendGain{margin:8px 0 16px;color:#b06a00;font:400 22px Galmuri,sans-serif}.dark #attend #attendGain{color:#ffcf5a}#attend .fine{margin:0 0 10px;font-weight:400}#attendWhy:empty{display:none}#attend .main{margin-top:8px}
@@ -353,3 +353,19 @@ body.dog .pop::before,body.dog #ask::before,body.dog #join::before,body.dog #tou
 .log{display:grid;gap:6px;margin:0 0 12px;padding:0;list-style:none}.log li{display:grid;grid-template-columns:96px 1fr 92px;gap:10px;align-items:center;font-size:15px}.log .bar{display:block;width:auto;height:16px;margin:0;background:var(--back)}.log .bar i{display:block;height:100%;background:var(--pop)}.log b{font-weight:600;text-align:right;white-space:nowrap}
 #openBox button{margin-top:10px;background:var(--back)}#rankFrom{margin-bottom:10px}
 @media(max-width:700px){#friends li{gap:9px}#friends .face{flex:none}#friends p{flex:1 1 50px;overflow-wrap:anywhere}#friends li>button{padding:0 10px;min-width:0}}
+/* 모은 쉬는 시간 쓰기 */
+.brk{flex-direction:column;gap:3px;padding:0 12px}.brk small{font-size:12px;opacity:.85}@media(max-width:700px){.keys{gap:7px}.brk{padding:0 9px;font-size:14px}}
+/* 언어 */
+.wait body{visibility:hidden}#lang{width:100%;height:46px;padding:0 12px;border:3px solid var(--ink);border-radius:0;background:var(--panel);color:var(--ink);font:400 16px "Pretendard Variable",Pretendard,sans-serif}
+html:lang(zh) *,html:lang(ja) *{word-break:normal!important;line-break:strict}html:not(:lang(ko)) .keys button{white-space:normal;line-height:1.1}
+/* 여는 장면 */
+#opening{display:none;position:fixed;inset:0;z-index:90;overflow:hidden;background:#e6f4fe;transition:opacity .3s;cursor:pointer}.hi #opening{display:grid;place-items:center}#opening.bye{opacity:0}
+#opening p{display:flex;gap:.06em;margin:0;padding-top:12vh;font:400 min(17vw,150px)/1 Galmuri,monospace;color:#263668;opacity:0}#opening.go p{opacity:1}#opening b{display:block;font-weight:400;transform-origin:50% 90%;text-shadow:.05em .05em 0 #b7defa}#opening b:nth-child(-n+2){color:#d9607a}
+#opening img{position:absolute;left:0;top:0;width:min(13vw,104px);height:auto;image-rendering:pixelated;transform:translate(-300px,-300px);will-change:transform}
+/* 낮잠 */
+#napMins{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;margin:18px 0 16px}#napMins button{padding:0 6px;background:var(--back)}#napMins [aria-pressed=true]{background:var(--fill);box-shadow:inset 0 0 0 4px var(--pop2)}#napGo{margin-top:12px}
+#sleep{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;color:#e9e6ff;text-align:center;font-family:Galmuri,sans-serif;--px:4px;background:radial-gradient(circle at 12% 18%,#fff 0 1.5px,transparent 2px),radial-gradient(circle at 82% 12%,#fff 0 1.5px,transparent 2px),radial-gradient(circle at 68% 30%,#cfc8ff 0 1px,transparent 2px),radial-gradient(circle at 24% 70%,#cfc8ff 0 1px,transparent 2px),radial-gradient(circle at 90% 62%,#fff 0 1.5px,transparent 2px),radial-gradient(circle at 42% 8%,#fff 0 1px,transparent 2px),linear-gradient(#0b0a22,#1b1740)}
+#sleepPet{min-height:110px;display:grid;place-items:end center}#sleepT{font-size:20px}#sleepLeft{font-size:clamp(56px,16vw,120px);line-height:1}#sleepAt{opacity:.8}#sleep .row{margin-top:18px}#sleep button:not(.main){background:#ffffff24;color:inherit}
+#sleep.morning{background:linear-gradient(#ffb59a,#ffe9b8);color:#46323f}#sleep.morning #sleepT{font-size:30px}#sleep.morning #sleepLeft{display:none}#sleep.morning #sleepPet{animation:hop .5s infinite alternate ease-out}@keyframes hop{to{transform:translateY(-14px)}}
+#sleep #sleepPet,#sleep p,#sleep .row{flex:none}#chips #toNap{padding:0 8px;min-width:42px}@media(max-height:520px){#sleep{--px:2px;gap:6px}#sleepPet{min-height:60px}#sleepLeft{font-size:56px}#sleep .row{margin-top:6px}}@media(max-width:700px){#chips>*{padding:0 10px}}
+#look a.btn{width:100%;background:var(--fill)}@media(max-width:700px){#chips{flex-wrap:nowrap}#chips>*{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}#chips #toNap{flex:none;order:-1}#chips #petBtn .bar{min-width:24px;flex:0 1 48px}}

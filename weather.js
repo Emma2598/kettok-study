@@ -1,3 +1,4 @@
+import { lang } from './i18n.js';
 import { dark as gloom, dusk, mix, skyBands } from './sun.js';
 // 날씨: Open-Meteo(열쇠 없이 쓰는 공개 API). 비상업적 이용만 무료입니다.
 const NAMES = { 0: '맑음', 1: '대체로 맑음', 2: '구름 조금', 3: '흐림', 45: '안개', 48: '안개', 51: '약한 이슬비', 53: '이슬비', 55: '강한 이슬비', 56: '어는 이슬비', 57: '어는 이슬비', 61: '약한 비', 63: '비', 65: '강한 비', 66: '어는 비', 67: '어는 비', 71: '약한 눈', 73: '눈', 75: '함박눈', 77: '싸락눈', 80: '약한 소나기', 81: '소나기', 82: '강한 소나기', 85: '약한 눈 소나기', 86: '강한 눈 소나기', 95: '뇌우', 96: '우박을 동반한 뇌우', 97: '강한 뇌우', 99: '우박을 동반한 뇌우' };
@@ -7,7 +8,7 @@ const get = async url => {
   return r.json();
 };
 export async function findRegion(name) {
-  const j = await get('https://geocoding-api.open-meteo.com/v1/search?count=6&language=ko&name=' + encodeURIComponent(name));
+  const j = await get(`https://geocoding-api.open-meteo.com/v1/search?count=6&language=${lang}&name=` + encodeURIComponent(name));
   return (j.results || []).map(r => ({ name: r.name, area: [r.admin1, r.country].filter(x => x && x !== r.name).join(', '), lat: r.latitude, lon: r.longitude }));
 }
 export async function readWeather({ lat, lon }) {

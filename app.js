@@ -1,3 +1,4 @@
+import { LANGS, T as tr, lang, setLang } from './i18n.js';
 import { World, WORLDS, cleanWorld } from './world.js';
 import { CUSTOM, PARTS, MOST, PLANET0, cleanPlanet, cleanPlanets, colorOf, drawPlanet, isColor, missing, partId, partPrice } from './planet.js';
 import { sunAt } from './sun.js';
@@ -6,7 +7,7 @@ import { BREEDS, breedsOf, cleanLook, eyeName, randomEye } from './breeds.js';
 import { CARE, FURN, GOODS, KIND, STAGES, goodsFor, stageOf } from './pet.js';
 import { UNIT, itemPx, petPx } from './pixel.js';
 import { Scene, put, yFrom } from './scene.js';
-import { BELLS, MAX, bell } from './bell.js';
+import { ALARMS, BELLS, MAX, bell } from './bell.js';
 import { findRegion, readWeather, Sky } from './weather.js';
 import { C, me, start, why, need, signUp, signIn, signOut, loginId, saveProfile, saveState, sendScreen, askFriend, acceptFriend, dropRequest, unfriend, makeRoom, joinRoom, declineRoom, inviteTo, leaveRoom, renameRoom, openRoom, removeAccount, cleanId, findId, topOf, scoreOf, sendScore, sendBoard, boardOf, clearRank, sendPresence, presenceOf, joinedAt } from './cloud.js';
 import qrcode from './vendor/qrcode.js';
@@ -81,10 +82,12 @@ function press(k) {
   tick();
   const { t } = nowAt(), log = today().log;
   if (k === 'skip' && (v.idle || (v.kind === 'end' && v.flex))) {   // 누를 때 시작하는 시간표를 시작하거나 한 번 더
-    const d = today(); d.plan = { ...planOf(d), base: v.sum, from: t, anchor: t }; log.length = 0;
+    const d = today(); d.plan = { ...planOf(d), base: v.sum, from: t, anchor: t, saved: v.saved }; log.length = 0;
   } else if (k === 'undo') log.pop();
   else if (k === 'play') log.push({ t, k: v.on ? 'pause' : 'resume' });
   else if (k === 'stop' && v.kind === 'class') log.push({ t, k, i: v.i });
+  else if (k === 'break' && v.saved >= 60 && (v.brk || (v.kind === 'class' && v.on))) log.push({ t, k });
+  else if (k === 'skip' && v.brk) log.push({ t, k: 'back' });
   else if (k === 'skip' && v.kind === 'rest') log.push({ t, k, i: v.next });
   else if (k === 'fresh') log.push({ t, k });
   if (k === 'fresh' || k === 'yes') today().ok = true;
@@ -208,18 +211,19 @@ function tick() {
   if (n.t === last) return;
   last = n.t;
   v = at(today().log, n.t, planOf(today()));
-  bell.use(st.bell); bell.arm(v.ends == null ? null : v.ends - n.t - Date.now() % 1000 / 1000);
+  bell.use(st.bell); bell.arm(v.ends == null || nap ? null : v.ends - n.t - Date.now() % 1000 / 1000);
   if (was && was.day === day && was.v.ends != null && n.t >= was.v.ends && n.t - was.v.ends < 4) ring2(was.v);
   was = { day, v };
   $('total').innerHTML = digits(v.show);
   $('total').setAttribute('aria-label', (v.kind === 'end' ? '오늘 총 공부 시간 ' : '이번 교시 공부 시간 ') + (v.show >= 3600 ? Math.floor(v.show / 3600) + '시간 ' : '') + Math.floor(v.show / 60) % 60 + '분');
   $('total').classList.toggle('long', v.show >= 36000);
-  $('name').textContent = v.name; $('time').textContent = v.time;
+  napTick(); $('name').textContent = v.name; $('time').textContent = v.time;
   document.body.classList.toggle('off', !v.on && v.kind !== 'end');
   document.body.classList.toggle('free', v.kind !== 'class');
   if (playing !== v.on) { playing = v.on; for (const b of all('.play')) { b.innerHTML = v.on ? PAUSE : PLAY; b.title = v.on ? '일시 정지' : '다시 시작'; b.setAttribute('aria-label', b.title); } }
   for (const b of all('.play')) b.hidden = !(v.kind === 'class' || (v.kind === 'rest' && !v.on));
-  for (const b of all('.skip')) { b.hidden = !(v.kind === 'rest' || (v.kind === 'end' && v.flex)); b.lastElementChild.textContent = v.kind === 'end' ? '한 번 더' : '지금 시작'; }
+  for (const b of all('.skip')) { b.hidden = !(v.kind === 'rest' || (v.kind === 'end' && v.flex)); b.lastElementChild.textContent = v.kind === 'end' ? '한 번 더' : v.brk ? '이어서 공부' : '지금 시작'; }
+  const useB = v.saved >= 60 && (v.brk || (v.kind === 'class' && v.on)), mB = Math.min(10, Math.floor(v.saved / 60)); for (const b of all('.brk')) { b.hidden = !useB; if (useB) { b.firstElementChild.textContent = v.brk ? `${mB}분 더 쉬기` : `쉬는 시간 ${mB}분 쓰기`; b.lastElementChild.textContent = `모은 시간 ${minutes(Math.floor(v.saved / 60))}`; } }
   document.querySelector('[data-press=stop]').hidden = v.kind !== 'class';
   document.querySelector('[data-press=undo]').disabled = !today().log.length;
   $('ask').hidden = today().ok || !st.pet;
@@ -230,21 +234,53 @@ function tick() {
   $('purse').setAttribute('aria-label', c + '코인, 출석과 코인 보기');
   $('gauge').setAttribute('y', 11 - Math.round(10 * (earned() % PER_COIN) / PER_COIN));
   paint(); checkIn(); beat(); petBar(); tray(); shop(); showAdopt(); bells();
-  scene.tick(v, n.t, petView()); $('toPlanet').hidden = st.look.world !== 'space'; $('toPlanet').textContent = st.planets.length ? '행성 공방' : '행성 만들기'; planet();
+  scene.tick(v, n.t, petView()); $('toNap').hidden = !st.pet; $('toPlanet').hidden = st.look.world !== 'space'; $('toPlanet').textContent = st.planets.length ? '행성 공방' : '행성 만들기'; planet();
   out.level = v.level; scene.q('.sign').textContent = homeOf(st).name; scene.q('.sign').hidden = !st.pet;
   sunlight(); wall(n);
   if (!$('room').hidden) tiles();
   if (!$('visit').hidden) visit();
   document.body.classList.toggle('dog', (st.pet?.kind || kind) === 'dog');
-  if (st.intro === 'todo' && $('tour').hidden && st.pet?.breed && usable() && !VIEWS.includes(location.hash.slice(1)) && !document.querySelector('dialog[open]')) tour();
+  if (st.intro === 'todo' && !document.documentElement.classList.contains('hi') && !nap && $('tour').hidden && st.pet?.breed && usable() && !VIEWS.includes(location.hash.slice(1)) && !document.querySelector('dialog[open]')) tour();
 }
 
 // ── 종소리 ── 교시와 쉬는 시간이 끝날 때 울린다
 function ring2(p) {
-  const t = p.kind === 'class' ? `${p.name}가 끝났습니다. ${v.kind === 'end' ? '오늘 공부를 모두 마쳤습니다.' : v.name + '입니다.'}` : `${v.kind === 'class' ? v.name + '를 시작합니다.' : `${p.name}이 끝났습니다. ${v.name}입니다.`}`;
+  const t = p.kind === 'class' ? `${p.name}가 끝났습니다. ${v.kind === 'end' ? '오늘 공부를 모두 마쳤습니다.' : v.name + '입니다.'}` : `${v.kind === 'class' ? v.name + (p.brk ? '를 이어서 합니다.' : '를 시작합니다.') : `${p.name}이 끝났습니다. ${v.name}입니다.`}`;
   toast(t, ...(st.bell.id === 'mine' && bell.file ? [btn('종 끄기', () => { bell.hush(); $('toast').hidden = true; })] : []));
-  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(s => s.showNotification('케똑스터디', { body: t, icon: 'icons/icon-192.png', tag: 'bell' })).catch(() => {});
+  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(s => s.showNotification(tr('케똑스터디'), { body: tr(t), icon: 'icons/icon-192.png', tag: 'bell' })).catch(() => {});
 }
+// ── 낮잠 ── 자는 동안 공부 시간을 멈추고, 깨우면 이어 간다. 이 기기에만 기억한다
+let nap = null, lock = null, napKey = '', hearing = ''; const NAP = 'study-clock-nap', NAPS = [10, 15, 20, 30, 45, 60, 90];
+try { const x = JSON.parse(localStorage.getItem(NAP)); if (x && Number.isFinite(x.end) && Date.now() - x.end < 3600000) nap = { end: x.end, from: +x.from || x.end, paused: !!x.paused }; } catch {}
+const keepNap = () => { try { nap ? localStorage.setItem(NAP, JSON.stringify(nap)) : localStorage.removeItem(NAP); } catch {} };
+const awake = async () => { try { if (nap && !document.hidden && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch {} };   // 화면이 꺼지면 알람이 못 울릴 수 있다
+const alarmOf = () => ({ id: ALARMS[st.alarm?.id] || st.alarm?.id === 'mineA' ? st.alarm.id : 'clock', vol: Number.isFinite(st.alarm?.vol) ? st.alarm.vol : .8, min: Number.isFinite(st.alarm?.min) ? st.alarm.min : 20 });
+async function napFor(min) { min = Math.min(180, Math.max(1, Math.round(+min) || 20)); bell.hush(); hearing = ''; await bell.unlock(); nap = { end: Date.now() + min * 60000, from: nap?.from || Date.now(), paused: nap?.paused || false }; keepNap(); awake(); last = -1; tick(); }
+function wake() { const was = nap; nap = null; keepNap(); bell.alarm(null); lock?.release().catch(() => {}); lock = null; $('sleep').hidden = true; last = -1; tick(); if (was?.paused && !v.on) press('play'); route(); }
+function napTick() {
+  if (!nap) return;
+  if (v.kind === 'class' && v.on) { nap.paused = true; keepNap(); const t = nowAt().t, log = today().log; log.push({ t: Math.min(t, Math.max(t - Math.floor((Date.now() - nap.from) / 1000), v.list[v.i].a, log.at(-1)?.t || 0)), k: 'pause' });   // 화면이 멈춰 있었더라도 잠든 때부터, 또는 교시가 시작된 때부터 멈춘 것으로 센다
+     save(); v = at(today().log, nowAt().t, planOf(today())); }
+  const left = (nap.end - Date.now()) / 1000, A = alarmOf(), up = left <= 0, first = $('sleep').hidden; bell.alarm(left, A.id, A.vol); $('sleep').hidden = false; $('clock').inert = true;
+  if (up && !nap.rang) { nap.rang = true; if (document.hidden && 'Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(s => s.showNotification(tr('케똑스터디'), { body: tr('일어날 시간입니다!'), icon: 'icons/icon-192.png', tag: 'nap' })).catch(() => {}); }
+  $('sleep').classList.toggle('morning', up); $('sleepT').textContent = up ? '일어날 시간입니다!' : '쿨쿨 자는 중입니다'; const s = Math.max(0, Math.ceil(left)), e = new Date(nap.end); $('sleepLeft').textContent = `${s >= 3600 ? Math.floor(s / 3600) + ':' : ''}${p2(Math.floor(s / 60) % 60)}:${p2(s % 60)}`; $('sleepAt').textContent = bell.ready ? `${p2(e.getHours())}:${p2(e.getMinutes())}에 깨워 드립니다` : '알람이 울리도록 화면을 한 번 눌러 주세요';
+  const pk = up + JSON.stringify(petView()); if ($('sleepPet').dataset.k !== pk) { $('sleepPet').dataset.k = pk; $('sleepPet').innerHTML = st.pet?.breed ? petPx({ ...petView(), pose: up ? 'happy' : 'sleep' }) : ''; } if (first) $('sleepUp').focus({ preventScroll: true });
+}
+function napPage() {
+  const A = alarmOf(); if ($('nap').hidden) return; if (document.activeElement !== $('napMin')) $('napMin').value = A.min; $('napGo').textContent = `${A.min}분 자기`; if (document.activeElement !== $('napVol')) $('napVol').value = Math.round(A.vol * 100); $('napDrop').hidden = !bell.alarmFile;
+  const key = JSON.stringify([A.id, A.min, bell.alarmFile, hearing]); if (key === napKey) return; napKey = key; const foc = document.activeElement?.dataset?.a;
+  $('napMins').replaceChildren(...NAPS.map(m => { const b = btn(`${m}분`, () => { st.alarm = { ...A, min: m }; $('napMin').value = m; save(); napPage(); }); b.dataset.a = 'm' + m; b.setAttribute('aria-pressed', m === A.min); return b; }));
+  $('alarms').replaceChildren(...[...Object.keys(ALARMS), ...(bell.alarmFile ? ['mineA'] : [])].map(id => { const on = A.id === id, name = id === 'mineA' ? bell.alarmFile : ALARMS[id][0], h = btn(hearing === id ? '멈추기' : '들어 보기', () => hearAlarm(id)), p = btn(on ? '사용 중' : '고르기', () => { st.alarm = { ...A, id }; save(); napPage(); }, on ? 'main' : ''); h.dataset.a = 'h' + id; p.dataset.a = 'p' + id; p.setAttribute('aria-pressed', on); for (const x of [h, p]) x.setAttribute('aria-label', name + ' ' + x.textContent); return el('li', on ? 'on' : '', el('b', id === 'mineA' ? 'raw' : '', name), h, p); }));
+  if (foc) $('nap').querySelector(`[data-a="${foc}"]`)?.focus({ preventScroll: true });
+}
+async function hearAlarm(id) { if (hearing === id) { bell.hush(); hearing = ''; return napPage(); } hearing = id; napPage(); if (!await bell.preview(id, alarmOf().vol, () => { if (hearing === id) { hearing = ''; napPage(); } })) { hearing = ''; napPage(); toast('소리를 낼 수 없습니다. 기기의 소리 설정을 확인해 주세요.'); } }
+$('napMin').addEventListener('input', () => { const m = Math.round(+$('napMin').value); if (m >= 1 && m <= 180) { st.alarm = { ...alarmOf(), min: m }; saveSoon(); napPage(); } });
+$('napGo').addEventListener('click', () => napFor($('napMin').value)); $('sleepUp').addEventListener('click', wake);
+$('sleepMore').addEventListener('click', () => { const more = nap && nap.end > Date.now() ? (nap.end - Date.now()) / 60000 : 0; bell.alarm(null); nap = { end: Date.now() + (more + 5) * 60000, from: nap?.from || Date.now(), paused: nap?.paused || false }; keepNap(); awake(); last = -1; tick(); });
+$('napVol').addEventListener('input', () => { st.alarm = { ...alarmOf(), vol: $('napVol').value / 100 }; saveSoon(); }); $('napVol').addEventListener('change', () => { hearing = ''; hearAlarm(alarmOf().id); });
+$('napFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; run(async () => { const kept = await bell.save(f, 'mineA'); st.alarm = { ...alarmOf(), id: 'mineA' }; save(); napKey = ''; napPage(); hearing = ''; hearAlarm('mineA'); return kept ? '올린 소리를 알람으로 정했습니다.' : '알람으로 정했습니다. 저장 공간을 쓸 수 없어 페이지를 닫으면 사라집니다.'; }); });
+$('napDrop').addEventListener('click', () => run(async () => { bell.hush(); await bell.drop('mineA'); if (st.alarm?.id === 'mineA') st.alarm = { ...alarmOf(), id: 'clock' }; save(); napKey = ''; napPage(); return '올린 소리를 지웠습니다.'; }));
+document.addEventListener('visibilitychange', awake);
 const unlock = () => bell.unlock().then(ok => { if (ok) { last = -1; tick(); } });
 for (const k of ['pointerdown', 'keydown']) document.addEventListener(k, () => { if (!bell.ready) unlock(); }, true);
 const bellName = id => id === 'none' ? '소리 없음' : id === 'mine' ? bell.file || '내 파일' : BELLS[id]?.[0] || '';
@@ -309,7 +345,7 @@ function todos() {
   document.body.classList.toggle('flipped', flipped); $('todo').hidden = !flipped;
   const foc = document.activeElement?.closest?.('#todos li')?.dataset.id;
   $('todos').replaceChildren(...(L.length ? L.map(([id, x]) => {
-    const c = el('input'), li = el('li', x.done ? 'done' : '', el('label', '', c, el('span', '', x.t))); li.dataset.id = id; c.type = 'checkbox'; c.checked = !!x.done;
+    const c = el('input'), li = el('li', x.done ? 'done' : '', el('label', '', c, el('span', 'raw', x.t))); li.dataset.id = id; c.type = 'checkbox'; c.checked = !!x.done;
     c.addEventListener('change', () => { st.todos[id] = { ...x, done: c.checked ? day : '', at: Date.now() }; save(); todos(); });
     const b = el('button', 'x', '지우기'); b.type = 'button'; b.setAttribute('aria-label', x.t + ' 지우기'); b.addEventListener('click', () => { st.todos[id] = { ...x, del: 1, at: Date.now() }; save(); todos(); }); li.append(b); return li;
   }) : [el('li', 'none', '오늘 할 일을 적어 보세요.')]));
@@ -327,7 +363,7 @@ $('todoForm').addEventListener('submit', e => {
 // ── 시간표 만들기 ── 바꿔도 지금까지 공부한 시간은 base에 옮겨 그대로 남는다
 function useSystem(id, again) {
   tick(); const d = today(), { t } = nowAt(); if (id === st.sys && !again) return;
-  const base = v.sum; st.sys = id; d.plan = { ...chosen(), from: t, base, anchor: null }; d.log = []; d.ok = true;
+  const base = v.sum; st.sys = id; d.plan = { ...chosen(), from: t, base, anchor: null, saved: v.saved }; d.log = []; d.ok = true;
   scene.busy = 0; was = null; save(); last = -1; tick(); systems();
   toast(`"${chosen().name}" 시간표로 바꿨습니다.${v.idle ? ' 방에서 지금 시작을 누르면 1교시가 시작됩니다.' : ''}`);
 }
@@ -385,7 +421,7 @@ function checkIn() {
   st.attend[day] = 1; save(); clearTimeout(attendT); attendT = setTimeout(() => showAttend(true), 1800);
 }
 function showAttend(fresh) {
-  if (document.querySelector('dialog[open]') || !$('tour').hidden) { if (fresh) attendT = setTimeout(() => showAttend(true), 3000); return; }
+  if (document.querySelector('dialog[open]') || !$('tour').hidden || nap || document.documentElement.classList.contains('hi')) { if (fresh) attendT = setTimeout(() => showAttend(true), 3000); return; }
   const a = attendance(st.attend, day), n = a.streak, cyc = Math.floor(Math.max(0, n - 1) / EVERY), left = EVERY - n % EVERY, next = Math.floor(n / EVERY) + 1, bonus = a.gain - DAILY;
   $('attendT').textContent = n > 1 ? `${n}일 연속 출석` : '오늘 출석';
   $('attendGain').textContent = a.gain ? (fresh ? '' : '오늘 받은 코인 ') + `+${a.gain}코인` : '펫을 데려오면 출석이 시작됩니다';
@@ -401,7 +437,7 @@ const adoptable = () => !st.pet?.breed && usable();   // 품종이 생기기 전
 let kind = 'dog', breed = 'frenchie', coat = 0, adoptKey = '';
 function showAdopt() {
   const on = adoptable() && !VIEWS.includes(location.hash.slice(1));
-  $('adopt').hidden = !on; if (on) $('clock').inert = true; else if (['shop', ...PAGES].every(k => $(k).hidden) && $('tour').hidden) $('clock').inert = false;
+  $('adopt').hidden = !on; if (on) $('clock').inert = true; else if (['shop', ...PAGES].every(k => $(k).hidden) && $('tour').hidden && !nap) $('clock').inert = false;
   if (!on) return;
   if (st.pet && kind !== st.pet.kind) { kind = st.pet.kind; breed = breedsOf(kind)[0]; coat = 0; }
   const key = [kind, breed, coat, st.pet?.name].join(); if (adoptKey === key) return; adoptKey = key;
@@ -502,7 +538,7 @@ function petBar() {
 $('renameForm').addEventListener('submit', e => { e.preventDefault(); const n = $('petRename').value.trim().slice(0, 8); if (n) { st.pet.name = n; save(); last = -1; pop(); tick(); toast('이름을 바꿨습니다.'); } });
 
 // ── 물건 누르기와 옮기기 ──
-const PAGES = ['me', 'room', 'sound', 'timer', 'rank', 'visit', 'theme', 'planet'], VIEWS = ['food', 'bed', 'closet', ...PAGES];
+const PAGES = ['me', 'room', 'sound', 'timer', 'rank', 'visit', 'theme', 'planet', 'nap'], VIEWS = ['food', 'bed', 'closet', ...PAGES];
 let drag = null, moved = false;
 const OPEN = { food: 'food', bed: 'bed', wardrobe: 'closet' };
 const where = id => st.owned[id] || (st.home[id] ||= {});
@@ -598,6 +634,10 @@ $('look').addEventListener('click', e => {
   if (b.dataset.m) { st.look.mode = b.dataset.m; save(); paint(); }
 });
 $('hues').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { st.look.hue = b.dataset.h; save(); paint(); } });
+
+$('lang').replaceChildren(...Object.entries(LANGS).map(([id, name]) => { const o = el('option', 'raw', name); o.value = id; o.selected = id === lang; return o; }));
+if (lang === 'en') $('lang').previousElementSibling.lastElementChild.remove();
+$('lang').addEventListener('change', () => setLang($('lang').value));
 
 // ── 테마 고르기와 만들기 ──
 const popNow = () => isHex(st.look.pop) ? st.look.pop : POP0, myThemes = () => Object.keys(st.themes).filter(k => !st.themes[k].del).sort((a, b) => st.themes[a].c - st.themes[b].c);
@@ -713,7 +753,7 @@ function ring() {
   seen ??= new Set();
   for (const [id, u, t] of news) if (!seen.has(id) && C.people.has(u)) {
     seen.add(id); toast(nameOf(u) + t);
-    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(s => s.showNotification('케똑스터디', { body: nameOf(u) + t, icon: 'icons/icon-192.png', tag: id })).catch(() => {});
+    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(s => s.showNotification(tr('케똑스터디'), { body: tr(nameOf(u) + t), icon: 'icons/icon-192.png', tag: id })).catch(() => {});
   }
 }
 // 친구에게 보일 내 상태를 보내고, 프로필을 보는 동안 친구들의 상태를 읽는다
@@ -743,16 +783,16 @@ function profile(p) {
     ...C.incoming.map(r => el('div', '', faceOf(C.people.get(r.from)), el('p', '', nameOf(r.from) + '님이 친구 요청을 보냈습니다.', el('small', '', idOf(r.from))), btn('수락', async () => { await acceptFriend(r); return nameOf(r.from) + '님과 친구가 되었습니다.'; }, 'main'), btn('거절', () => dropRequest(r)))),
     ...C.invites.map(r => el('div', '', faceOf(C.people.get(r.owner)), el('p', '', `${nameOf(r.owner)}님이 "${r.name}" 룸에 초대했습니다. (${r.members.length}/${r.max}명)`, el('small', '', idOf(r.owner))), btn('수락', async () => { await joinRoom(r.id); enter(r.id, r); }, 'main'), btn('거절', () => declineRoom(r.id)))));
   $('friends').replaceChildren(
-    ...C.friends.map(u => [u, stateOf(u)]).sort((a, b) => RANKED.indexOf(a[1]) - RANKED.indexOf(b[1])).map(([u, s]) => el('li', s && 'is-' + s, faceOf(C.people.get(u)), el('p', '', nameOf(u), el('small', '', idOf(u))), ...(s ? [el('span', 'now', LOOK[s])] : []), btn('친구 끊기', async () => { if (await confirmBox(`${nameOf(u)}님과 친구를 끊을까요?`, '끊기')) await unfriend(u); }))),
-    ...C.outgoing.map(r => el('li', '', faceOf(C.people.get(r.to)), el('p', '', nameOf(r.to), el('small', '', '수락을 기다리는 중')), btn('요청 취소', () => dropRequest(r)))),
+    ...C.friends.map(u => [u, stateOf(u)]).sort((a, b) => RANKED.indexOf(a[1]) - RANKED.indexOf(b[1])).map(([u, s]) => el('li', s && 'is-' + s, faceOf(C.people.get(u)), el('p', 'raw', nameOf(u), el('small', '', idOf(u))), ...(s ? [el('span', 'now', LOOK[s])] : []), btn('친구 끊기', async () => { if (await confirmBox(`${nameOf(u)}님과 친구를 끊을까요?`, '끊기')) await unfriend(u); }))),
+    ...C.outgoing.map(r => el('li', '', faceOf(C.people.get(r.to)), el('p', '', el('span', 'raw', nameOf(r.to)), el('small', '', '수락을 기다리는 중')), btn('요청 취소', () => dropRequest(r)))),
     ...(C.friends.length + C.outgoing.length ? [] : [el('li', 'none', '아직 친구가 없습니다. QR 코드를 보여 주거나 아이디를 알려 주세요.')]));
   $('rooms').replaceChildren(
-    ...C.rooms.map(r => el('li', '', el('p', '', r.name, el('small', '', `${r.members.map(nameOf).join(', ')} (${r.members.length}/${r.max}명)`)), btn('들어가기', () => enter(r.id), 'main'), btn('나가기', () => quit(r)))),
+    ...C.rooms.map(r => el('li', '', el('p', '', el('span', 'raw', r.name), el('small', '', `${r.members.map(nameOf).join(', ')} (${r.members.length}/${r.max}명)`)), btn('들어가기', () => enter(r.id), 'main'), btn('나가기', () => quit(r)))),
     ...(C.rooms.length ? [] : [el('li', 'none', '참여 중인 룸이 없습니다.')]));
   $('roomForm').hidden = false;
   const crowd = [...new Set([...C.friends, ...guests])];
   for (const u of [...picked]) if (!crowd.includes(u)) picked.delete(u);
-  $('picks').replaceChildren(...crowd.map(u => { const c = el('input'); c.type = 'checkbox'; c.checked = picked.has(u); c.addEventListener('change', () => c.checked ? picked.add(u) : picked.delete(u)); return el('label', '', c, faceOf(C.people.get(u)), nameOf(u) + ' ' + idOf(u)); }));
+  $('picks').replaceChildren(...crowd.map(u => { const c = el('input'); c.type = 'checkbox'; c.checked = picked.has(u); c.addEventListener('change', () => c.checked ? picked.add(u) : picked.delete(u)); return el('label', '', c, faceOf(C.people.get(u)), el('span', 'raw', nameOf(u) + ' ' + idOf(u))); }));
 }
 
 const mode = up => { signing = up; $('upOnly').hidden = !up; $('modeUp').setAttribute('aria-pressed', up); $('modeIn').setAttribute('aria-pressed', !up); $('authGo').textContent = up ? '회원가입' : '로그인'; $('pw').autocomplete = up ? 'new-password' : 'current-password'; $('authErr').textContent = ''; };
@@ -872,7 +912,7 @@ function tiles() {
   if (key !== tileKey) {
     tileKey = key; cells.clear();
     const box = order.map(u => {
-      const t = el('div', 'tile'), box = el('div', 'scene'), sc = new Scene(box, false), d = el('p', 'digits'), what = el('p', 'what'), state = el('span', 'state'), f = el('span', 'face'), n = el('span');
+      const t = el('div', 'tile'), box = el('div', 'scene'), sc = new Scene(box, false), d = el('p', 'digits'), what = el('p', 'what'), state = el('span', 'state'), f = el('span', 'face raw'), n = el('span', 'raw');
       box.append(d); t.append(box, el('div', 'who', f, n, state), what);
       cells.set(u, { t, sc, d, what, state, f, n }); return t;
     });
@@ -972,7 +1012,7 @@ async function showRank() {
   if (!rows.length) return say('아직 기록이 없습니다.');
   const foc = document.activeElement?.closest?.('#ranks button')?.dataset.u;
   $('ranks').replaceChildren(...rows.map(r => {
-    const n = rows.findIndex(x => x.sec === r.sec) + 1, p = C.people.get(r.uid), mine = r.uid === C.uid, b = el('button', mine ? 'mine' : '', el('b', 'no n' + n, String(n)), faceOf(p), el('span', 'nm', (p?.name || '이름 없음') + (mine ? ' (나)' : '')), el('span', 'hr', spell(r.sec)));
+    const n = rows.findIndex(x => x.sec === r.sec) + 1, p = C.people.get(r.uid), mine = r.uid === C.uid, b = el('button', mine ? 'mine' : '', el('b', 'no n' + n, String(n)), faceOf(p), el('span', 'nm raw', (p?.name || '이름 없음') + (mine ? ' (나)' : '')), el('span', 'hr', spell(r.sec)));
     b.type = 'button'; b.dataset.u = r.uid; b.setAttribute('aria-label', `${n}위 ${p?.name || '이름 없음'}, ${spell(r.sec)}. 눌러서 방 보기`); b.addEventListener('click', () => run(() => openVisit(r.uid), b));
     return el('li', '', b);
   }));
@@ -997,7 +1037,7 @@ async function openVisit(uid) {
   if (!raw) throw { say: '아직 보여 줄 방이 없습니다.' };
   const s = safeScreen(raw), t = el('div', 'tile'), box = el('div', 'scene'), p = C.people.get(uid); t.append(box); $('visitBox').replaceChildren(t);
   guest = { s, t, uid, sc: new Scene(box, false) }; $('visith').textContent = `${p?.name || '이름 없음'} · ${s.home.name || '공부방'}`;
-  $('visitPet').textContent = s.pet ? `${BREEDS[s.pet.breed].name} ${s.pet.name} (${STAGES[s.pet.stage].name})` : '아직 펫이 없습니다';
+  $('visitPet').replaceChildren(...(s.pet ? [el('span', '', BREEDS[s.pet.breed].name), ' ', el('span', 'raw', s.pet.name), ' (', el('span', '', STAGES[s.pet.stage].name), ')'] : ['아직 펫이 없습니다']));
   const R = s.home.rec, big = (a, b) => el('p', '', el('small', '', a), el('b', '', b)), ymd = d => `${+d.slice(0, 4)}년 ${+d.slice(5, 7)}월 ${+d.slice(8)}일`, D = R ? Object.keys(R.days).reverse() : [], top = Math.max(1, ...Object.values(R?.days || {}));
   $('visitRec').replaceChildren(...(!R ? [el('p', 'fine', uid === C.uid ? '내 공부 기록은 숨겨져 있습니다. 랭킹 페이지 아래에서 보이게 할 수 있습니다.' : '공부 기록을 공개하지 않았습니다.')] : [el('div', 'sums', big('가입한 날', R.since ? ymd(R.since) : '알 수 없음'), big('총 공부 시간', spellTime(R.sec)), big('공부한 날', `${D.length}일${D.length >= 90 ? ' 이상' : ''}`)), el('h2', '', '날짜별 공부 시간'),
     D.length ? el('ol', 'log', ...D.map(d => { const bar = el('i'); bar.style.width = Math.max(2, R.days[d] / top * 100) + '%'; return el('li', '', el('span', '', `${+d.slice(5, 7)}월 ${+d.slice(8)}일 (${'일월화수목금토'[new Date(d + 'T00:00:00Z').getUTCDay()]})`), el('span', 'bar', bar), el('b', '', spellTime(R.days[d] * 60))); })) : el('p', 'fine', '아직 기록이 없습니다.'), el('p', 'fine', `가입한 날부터 공부한 기록입니다.${D.length >= 90 ? ' 날짜별 기록은 최근 90일까지 보입니다.' : ''}`)]));
@@ -1005,7 +1045,7 @@ async function openVisit(uid) {
 }
 function visit() {
   if (!guest) return;
-  const { s, t, sc } = guest, x = { kind: 'class', i: 0, on: true, level: .55 }, c = palette(s.look, x), px = cellOf(Math.min(t.clientWidth, t.clientHeight) * .25, 1);
+  const { s, t, sc } = guest, x = guest.uid === C.uid && v && !v.idle ? v : { kind: 'class', i: 0, on: true, level: .55 }, c = palette(s.look, x), px = cellOf(Math.min(t.clientWidth, t.clientHeight) * .25, 1);
   for (const k in c) t.style.setProperty('--' + k, c[k]); t.style.setProperty('--px', px + 'px'); t.style.setProperty('--ink', s.look.mode === 'dark' ? '#f3f1ee' : '#2b2a33');
   sc.furnish(s.home); sc.tick(x, nowAt().t, s.pet);
 }
@@ -1019,7 +1059,7 @@ const T = q => scene.q(q), thingEl = id => $('home').querySelector(`[data-id="${
 const TOUR = [
   ['', () => `안녕하세요, ${st.pet.name}${(st.pet.name.charCodeAt(st.pet.name.length - 1) - 0xac00) % 28 > 0 ? '이예요' : '예요'}!`, () => `제 눈은 ${eyeName(cleanLook(st.pet).eye)}이에요. 데려와 줘서 고마워요!\n우리 방에 있는 것들을 하나씩 알려 드릴게요.`],
   [() => [around($('total')), around($('now'))], '공부 시계', '가운데 숫자가 이번 교시에 공부한 시간이에요. 아래에는 몇 교시인지, 언제 끝나는지가 나와요.\n시간표에 맞춰 저절로 흘러가요.'],
-  [() => [around(document.querySelector('footer .keys'))], '시계 버튼', '공부 시간에는 일시 정지와 정지가 있어요. 정지를 누르면 이번 교시 기록이 0이 돼요.\n쉬는 시간에는 "지금 시작"으로 바로 공부를 시작할 수 있어요.\n잘못 눌렀으면 맨 왼쪽의 되돌림을 누르세요.'],
+  [() => [around(document.querySelector('footer .keys'))], '시계 버튼', '공부 시간에는 일시 정지와 정지가 있어요. 정지를 누르면 이번 교시 기록이 0이 돼요.\n쉬는 시간에는 "지금 시작"으로 바로 공부를 시작할 수 있고, 건너뛴 시간은 모아 뒀다가 공부 중에 10분씩 쓸 수 있어요.\n잘못 눌렀으면 맨 왼쪽의 되돌림을 누르세요.'],
   [() => [T('.hit')], '저랑 놀아 주세요', '쉬는 시간에 저를 쓰다듬으면 점수가 쌓이고, 점수가 차면 쑥쑥 자라요.\n공부 시간에는 혼자 놀고 있을게요!'],
   [() => [thingEl('food'), ...homeOf(st).beds.map(b => thingEl(b.id)), thingEl('wardrobe')], '누르면 가게가 열려요', '밥그릇은 간식, 방석은 집과 장난감, 옷장은 옷 가게예요.\n꾹 눌러 끌면 자리도 옮길 수 있어요.'],
   [() => [T('.wallclock')], '벽시계', '누르면 나만의 시간표를 만들 수 있어요. 공부 시간과 쉬는 시간, 교시 수를 마음대로 정해요.'],
@@ -1027,7 +1067,7 @@ const TOUR = [
   [() => [T('button.window')], '창문', '밖은 진짜 시간에 맞춰 밝아지고 어두워져요.\n누르면 물이 차오르는 시계 화면으로 바뀌어요.'],
   [() => [$('purse')], '코인', '공부 1분에 1코인, 출석하면 하루 50코인이에요. 누르면 출석 도장을 볼 수 있어요.'],
   [() => [$('meBtn'), $('rankBtn')], '친구와 랭킹', '왼쪽은 프로필이에요. 친구를 추가하고 룸을 만들어 함께 공부해요.\n오른쪽 트로피는 랭킹이에요. 참여하고 싶을 때만 참여하면 돼요.'],
-  [() => [$('lookBtn'), $('wxBtn')], '설정과 날씨', '설정에서 테마 색, 다크 모드, 종소리를 바꿔요.\n오른쪽에서 지역을 정하면 창밖에 진짜 날씨가 나와요.'],
+  [() => [$('lookBtn'), $('wxBtn')], '설정과 날씨', '설정에서 테마 색, 다크 모드, 종소리, 언어를 바꿔요.\n오른쪽에서 지역을 정하면 창밖에 진짜 날씨가 나와요.'],
   ['', '이제 시작해요!', '이 설명은 설정의 "버튼 설명 다시 보기"에서 언제든지 다시 볼 수 있어요.\n오늘도 같이 힘내요!'],
 ];
 let tourI = 0, tourT, steps = TOUR;
@@ -1089,7 +1129,7 @@ function planet() {
     const b = el('button', 'part', cv, el('b', '', PARTS[s][x][0]), tag(partId(s, x))); b.type = 'button'; b.dataset.p = s + x; b.setAttribute('aria-pressed', on); b.addEventListener('click', () => pick(next)); return b; };
   $('pList').replaceChildren(...[...P, ...(P.length < MOST ? [null] : [])].map((p, i) => {
     const cv = el('canvas'); cv.width = 40; cv.height = 30; if (p) drawPlanet(cv.getContext('2d'), { ...p, d: [] }, 20, 15, 10 * Math.min(1, PARTS.s[p.s][2]), 2); else { const g = cv.getContext('2d'); g.fillStyle = '#fff6d8'; g.fillRect(19, 9, 3, 13); g.fillRect(14, 14, 13, 3); }
-    const b = el('button', '', cv, el('b', '', p ? p.name || PARTS.a[i + 1][0] : i ? '행성 더하기' : '첫 행성'), ...(p ? i ? [] : [el('small', '', '출발 행성')] : [tag(partId('a', i + 1))])); b.type = 'button'; b.dataset.p = 'a' + i; b.setAttribute('aria-pressed', pAt === i); b.addEventListener('click', () => load(i)); return b; }));
+    const b = el('button', '', cv, el('b', p?.name ? 'raw' : '', p ? p.name || PARTS.a[i + 1][0] : i ? '행성 더하기' : '첫 행성'), ...(p ? i ? [] : [el('small', '', '출발 행성')] : [tag(partId('a', i + 1))])); b.type = 'button'; b.dataset.p = 'a' + i; b.setAttribute('aria-pressed', pAt === i); b.addEventListener('click', () => load(i)); return b; }));
   $('pFirst').hidden = !(pAt && P[pAt]);
   const pick = o => { Object.assign(draft, o); pKey = ''; planet(); seePlanet(); };
   const box = (title, ...kids) => el('section', '', el('h2', '', title), ...kids), grid = (...k) => el('div', 'parts', ...k);
@@ -1128,8 +1168,9 @@ $('pFirst').addEventListener('click', () => { const P = cleanPlanets(st.planets)
 function route() {
   const h = location.hash.slice(1), s = SHOPS[h] ? (st.pet ? 'shop' : '') : PAGES.includes(h) && !(h === 'room' && !C.room) && !(h === 'visit' && !guest) ? h : '';
   for (const k of ['shop', ...PAGES]) $(k).hidden = k !== s;
-  $('clock').inert = !!s; if (s !== 'sound' && playing2) { bell.hush(); playing2 = ''; } bellKey = ''; pop(); shopKey = ''; last = -1; tick();
+  $('clock').inert = !!s || !!nap; if (s !== 'nap' && hearing) { bell.hush(); hearing = ''; } if (s !== 'sound' && playing2) { bell.hush(); playing2 = ''; } bellKey = ''; pop(); shopKey = ''; last = -1; tick();
   if (s === 'room') { tileKey = ''; tiles(); }
+  if (s === 'nap') { napKey = ''; napPage(); }
   if (s === 'me') readPres();
   if (s === 'rank') showRank(); if (s === 'visit') visit(); else { guest = null; $('visitBox').replaceChildren(); }
   if (s === 'theme') { themeKey = ''; themes(); } else $('themeForm').hidden = true;
@@ -1139,10 +1180,10 @@ function route() {
   if (s && !$('tour').hidden) tourEnd();
   const b = $(s || 'clock').querySelector('.buddy'); if (b) b.style.setProperty('--px', stage() > 1 ? '1.5px' : '2px'); if (b) b.innerHTML = st.pet?.breed ? petPx({ ...petView(), pose: s === 'rank' ? 'happy' : 'sit' }) : '';
 }
-for (const k of ['me', 'sound', 'timer', 'rank', 'theme']) $(k).querySelector('nav').after(el('div', 'buddy'));
+for (const k of ['me', 'sound', 'timer', 'rank', 'theme', 'nap']) $(k).querySelector('nav').after(el('div', 'buddy'));
 addEventListener('hashchange', route);
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || $('dlg').open || $('cam').open) return;
+  if (e.key !== 'Escape' || nap || $('dlg').open || $('cam').open) return;
   if (!$('tour').hidden) return tourEnd();
   if (Object.values(pops).some(k => !$(k).hidden)) pop(); else if (location.hash) location.hash = location.hash === '#visit' ? 'rank' : 'clock';
 });

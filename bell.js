@@ -11,6 +11,13 @@ export const BELLS = {
   game: ['게임 효과음', 1.8, o => { [C5, E5, G5, C6].forEach((f, i) => beep(o, f, .02 + i * .1, .1, .2)); beep(o, G5, .44, .1, .2); beep(o, C6, .56, .5, .2); }],
   bird: ['새소리', 2.6, o => [0, .22, .44, 1.1, 1.32, 1.7].forEach((t, i) => beep(o, i % 3 === 2 ? 3400 : 2500, .02 + t, i % 3 === 2 ? .28 : .13, .42, 'sine', i % 3 === 2 ? 2300 : 3600))],
 };
+// 낮잠 알람: 종소리와 따로 고른다. 여기 있는 것에 더해 종소리도 모두 쓸 수 있다
+const ALARM = {
+  clock: ['알람 시계', 2, o => [0, .16, .32, .48, 1, 1.16, 1.32, 1.48].forEach(t => beep(o, 1960, .02 + t, .1, .3))],
+  calm: ['잔잔한 멜로디', 6.4, o => [E5, G5, C6, G5, E5, G5, D5, C5].forEach((f, i) => strike(o, f, .02 + i * .62, .22, 2.2, [[1, 1, 1], [2, .2, .5], [3, .06, .3]]))],
+  wave: ['점점 커지는 소리', 5.2, o => [0, 1, 2, 3, 4].forEach(i => [C5, E5, G5].forEach((f, j) => strike(o, f * (i > 2 ? 2 : 1), .02 + i + j * .14, .08 + i * .07, .8, WOOD)))],
+};
+export const ALARMS = { ...ALARM, ...BELLS };
 export const MAX = 20;   // 올린 소리는 20초까지만 울린다
 
 // 올린 파일은 이 기기의 브라우저 저장소에 둔다
@@ -34,13 +41,14 @@ export function cavern(o) {
 }
 let cave = null;
 
-let ctx = null, mine = null, armed = null, ringing = null, trial = null, set = { id: 'school', vol: .6 };
+let ctx = null, mine = null, mineA = null, nap = null, armed = null, ringing = null, trial = null, set = { id: 'school', vol: .6 };
 const cache = new Map();
 const decode = d => new OfflineAudioContext(1, 44100, 44100).decodeAudioData(d.slice(0));
 async function sound(id) {
   if (id === 'mine') { if (mine?.buf) return mine.buf; id = 'school'; }
-  if (!BELLS[id]) return null;
-  if (!cache.has(id)) { const [, len, play] = BELLS[id], o = new OfflineAudioContext(1, Math.ceil(44100 * len), 44100); play(o); cache.set(id, o.startRendering()); }
+  if (id === 'mineA') { if (mineA?.buf) return mineA.buf; id = 'clock'; }
+  if (!ALARMS[id]) return null;
+  if (!cache.has(id)) { const [, len, play] = ALARMS[id], o = new OfflineAudioContext(1, Math.ceil(44100 * len), 44100); play(o); cache.set(id, o.startRendering()); }
   return cache.get(id);
 }
 const stop = n => { if (n) { try { n.s.stop(); } catch {} n.s.disconnect(); } };
@@ -52,6 +60,7 @@ function start(buf, at, vol, done) {
 export const bell = {
   get ready() { return ctx?.state === 'running'; },
   get file() { return mine?.name || ''; },
+  get alarmFile() { return mineA?.name || ''; },
   get debug() { return { armed: armed && armed.at - ctx.currentTime, id: set.id }; },
   // 브라우저는 화면을 한 번 누른 뒤에만 소리를 허락한다
   async unlock() { try { ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') await ctx.resume(); } catch {} return this.ready; },
@@ -67,18 +76,24 @@ export const bell = {
     if (this.busy) return; this.busy = true;
     try { const id = set.id, buf = await sound(id); if (buf && this.ready && id === set.id) { this.off(); const left = at - ctx.currentTime; if (left > .05) armed = start(buf, at, set.vol); } } finally { this.busy = false; }
   },
+  // 낮잠 알람을 sec초 뒤에 걸어 둔다. 끌 때까지 2분 동안 되풀이한다
+  async alarm(sec, id, vol) {
+    if (sec == null) { stop(nap); nap = null; return; } if (!this.ready) return;
+    const at = ctx.currentTime + Math.max(.05, sec), key = id + vol; if (nap && nap.key === key && (Math.abs(nap.at - at) < .6 || (sec <= 0 && nap.at <= ctx.currentTime))) return; if (sec < -120 || this.wait) return; this.wait = true;
+    try { const buf = await sound(id); if (!buf) return; stop(nap); const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.loop = true; g.gain.value = Math.max(.05, vol) * 1.5; s.connect(g).connect(ctx.destination); s.start(at); s.stop(at + 120 + Math.min(0, sec)); nap = { s, at, key }; } finally { this.wait = false; }
+  },
   // 종소리를 '소리 없음'으로 두었으면 수정도 조용하다
   async ting(i) { if (set.id === 'none' || set.vol <= 0 || !await this.unlock()) return false; cave ??= cavern(ctx); ting(ctx, cave, i, ctx.currentTime + .005, .1 + .32 * set.vol); return true; },
   get loud() { return !!ringing && ctx.currentTime < ringing.end; },
   hush() { stop(ringing); ringing = null; stop(trial); trial = null; },
   async preview(id, vol, done) { await this.unlock(); stop(trial); trial = null; const buf = await sound(id); if (buf && this.ready) trial = start(buf, ctx.currentTime + .03, Math.max(.05, vol), done); return !!trial; },
-  async load() { try { const r = await store('readonly', s => s.get('mine')); if (r) mine = { name: r.name, buf: await decode(r.data) }; } catch {} return !!mine; },
-  async save(file) {
+  async load() { try { for (const k of ['mine', 'mineA']) { const r = await store('readonly', s => s.get(k)); if (r) { const x = { name: r.name, buf: await decode(r.data) }; if (k === 'mine') mine = x; else mineA = x; } } } catch {} return !!mine; },
+  async save(file, key = 'mine') {
     if (file.size > 10 * 1024 * 1024) throw { say: '10MB보다 작은 파일을 골라 주세요.' };
     const data = await file.arrayBuffer(); let buf;
     try { buf = await decode(data); } catch { throw { say: '열 수 없는 소리 파일입니다. mp3 파일을 골라 주세요.' }; }
-    const name = file.name.replace(/\.[^.]+$/, '').slice(0, 40) || '내 소리'; mine = { name, buf }; this.off();
-    try { await store('readwrite', s => s.put({ name, data }, 'mine')); return true; } catch { return false; }
+    const name = file.name.replace(/\.[^.]+$/, '').slice(0, 40) || '내 소리'; if (key === 'mine') { mine = { name, buf }; this.off(); } else mineA = { name, buf };
+    try { await store('readwrite', s => s.put({ name, data }, key)); return true; } catch { return false; }
   },
-  async drop() { mine = null; this.off(); try { await store('readwrite', s => s.delete('mine')); } catch {} },
+  async drop(key = 'mine') { if (key === 'mine') { mine = null; this.off(); } else mineA = null; try { await store('readwrite', s => s.delete(key)); } catch {} },
 };
