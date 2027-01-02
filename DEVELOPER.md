@@ -139,6 +139,8 @@ Mac과 Xcode가 필요합니다. [Capacitor](https://capacitorjs.com)로 이 폴
 
 동굴의 수정은 쉬는 시간에 누르면 소리가 납니다. 음과 음색은 `bell.js`의 `noteOf()`와 `ting()`에서 바꿉니다.
 
+무음 모드(`study-clock-quiet`, 기기별)는 `bell.js`의 `out`을 닫습니다. 새 소리를 더할 때는 `ctx.destination`이 아니라 `out`에 연결해야 무음 모드에서도 조용합니다.
+
 전투기는 `mode`가 park(공부) → cockpit(조종) → land(착륙) → park로 바뀌고, 게임을 그만두면(`off`) 쉬는 시간 동안 fly(대형 비행)입니다. 난이도는 `cockpit()`의 `lv`, 점수는 그 아래 `const n`과 `spin`에서 바꿉니다. 조종과 점수판은 `app.js`의 "전투기 조종"에 있습니다. 특정 기종이나 실제 부대 표식은 쓰지 않았습니다.
 
 비행 점수는 `flight/월요일/users`에 올리며, 필드 이름은 `sec`를 함께 쓰지만 점수입니다. 기기가 계산한 값이므로 조작을 모두 막지는 못하고, 규칙에서 50만 점까지만 받습니다.

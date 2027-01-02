@@ -41,6 +41,10 @@ Keep the app open while you nap. A phone that is muted or has its screen off may
 
 ![Nap timer with a sleeping cat and a countdown](icons/en-nap.png)
 
+### Silent mode
+
+Tap the speaker button next to the moon, or press `M`, to turn every sound off or back on. That covers the period bell, crystals, the flight game and **the nap alarm too**. It applies to this device only.
+
 ## Your pet
 
 - Pet it, feed it and play with it during breaks to earn points. It grows from baby to adult.

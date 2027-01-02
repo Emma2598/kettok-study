@@ -254,11 +254,26 @@ function tick() {
   if (st.intro === 'todo' && !document.documentElement.classList.contains('hi') && !nap && $('tour').hidden && st.pet?.breed && usable() && !VIEWS.includes(location.hash.slice(1)) && !document.querySelector('dialog[open]')) tour();
 }
 
+// ── 무음 모드 ── 종소리, 낮잠 알람, 수정과 게임 소리, 알림 소리를 모두 끈다. 이 기기에만 기억한다
+const QUIET = 'study-clock-quiet'; try { bell.silent = localStorage.getItem(QUIET) === '1'; } catch {}
+function silence(on, say = true) {
+  bell.silent = on; if (on) { bell.hush(); hearing = playing2 = ''; } try { on ? localStorage.setItem(QUIET, '1') : localStorage.removeItem(QUIET); } catch {}
+  napKey = bellKey = ''; last = -1; tick(); napPage(); if (say) toast(on ? '무음 모드를 켰습니다. 이 기기에서 모든 소리가 나지 않습니다.' : '무음 모드를 껐습니다. 이제 소리가 납니다.');
+}
+const hushed = () => bell.silent && (toast('무음 모드라 소리가 나지 않습니다.', btn('소리 켜기', () => silence(false))), true);
+function quietView() {
+  const on = bell.silent, l = on ? '소리 켜기' : '소리 끄기', q = $('quiet'); q.hidden = !st.pet; q.classList.toggle('on', on); if (q.title !== l && q.dataset.k !== l) { q.dataset.k = l; q.title = l; q.setAttribute('aria-label', l); }
+  $('quietSet').textContent = on ? '무음 모드 끄기' : '무음 모드 켜기'; $('bellQuiet').hidden = $('napQuiet').hidden = !on;
+}
+for (const k of ['quiet', 'quietSet']) $(k).addEventListener('click', () => silence(!bell.silent));
+for (const b of document.querySelectorAll('.loud')) b.addEventListener('click', () => silence(false));
+addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('input,textarea,select,[contenteditable]')) silence(!bell.silent); });
+addEventListener('storage', e => { if (e.key === QUIET) silence(e.newValue === '1', false); });
 // ── 종소리 ── 교시와 쉬는 시간이 끝날 때 울린다
 function ring2(p) {
   const t = p.kind === 'class' ? `${p.name}가 끝났습니다. ${v.kind === 'end' ? '오늘 공부를 모두 마쳤습니다.' : v.name + '입니다.'}` : `${v.kind === 'class' ? v.name + (p.brk ? '를 이어서 합니다.' : '를 시작합니다.') : `${p.name}이 끝났습니다. ${v.name}입니다.`}`;
   toast(t, ...(st.bell.id === 'mine' && bell.file ? [btn('종 끄기', () => { bell.hush(); $('toast').hidden = true; })] : []));
-  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(s => s.showNotification(tr('케똑스터디'), { body: tr(t), icon: 'icons/icon-192.png', tag: 'bell' })).catch(() => {});
+  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(s => s.showNotification(tr('케똑스터디'), { body: tr(t), icon: 'icons/icon-192.png', tag: 'bell', silent: bell.silent })).catch(() => {});
 }
 // ── 낮잠 ── 자는 동안 공부 시간을 멈추고, 깨우면 이어 간다. 이 기기에만 기억한다
 let nap = null, lock = null, napKey = '', hearing = ''; const NAP = 'study-clock-nap', NAPS = [10, 15, 20, 30, 45, 60, 90];
@@ -273,8 +288,8 @@ function napTick() {
   if (v.kind === 'class' && v.on) { nap.paused = true; keepNap(); const t = nowAt().t, log = today().log; log.push({ t: Math.min(t, Math.max(t - Math.floor((Date.now() - nap.from) / 1000), v.list[v.i].a, log.at(-1)?.t || 0)), k: 'pause' });   // 화면이 멈춰 있었더라도 잠든 때부터, 또는 교시가 시작된 때부터 멈춘 것으로 센다
      save(); v = at(today().log, nowAt().t, planOf(today())); }
   const left = (nap.end - Date.now()) / 1000, A = alarmOf(), up = left <= 0, first = $('sleep').hidden; bell.alarm(left, A.id, A.vol); $('sleep').hidden = false; $('clock').inert = true;
-  if (up && !nap.rang) { nap.rang = true; if (document.hidden && 'Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(s => s.showNotification(tr('케똑스터디'), { body: tr('일어날 시간입니다!'), icon: 'icons/icon-192.png', tag: 'nap' })).catch(() => {}); }
-  $('sleep').classList.toggle('morning', up); $('sleepT').textContent = up ? '일어날 시간입니다!' : '쿨쿨 자는 중입니다'; const s = Math.max(0, Math.ceil(left)), e = new Date(nap.end); $('sleepLeft').textContent = `${s >= 3600 ? Math.floor(s / 3600) + ':' : ''}${p2(Math.floor(s / 60) % 60)}:${p2(s % 60)}`; $('sleepAt').textContent = bell.ready ? `${p2(e.getHours())}:${p2(e.getMinutes())}에 깨워 드립니다` : '알람이 울리도록 화면을 한 번 눌러 주세요';
+  if (up && !nap.rang) { nap.rang = true; if (document.hidden && 'Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(s => s.showNotification(tr('케똑스터디'), { body: tr('일어날 시간입니다!'), icon: 'icons/icon-192.png', tag: 'nap', silent: bell.silent })).catch(() => {}); }
+  $('sleep').classList.toggle('morning', up); $('sleepT').textContent = up ? '일어날 시간입니다!' : '쿨쿨 자는 중입니다'; const s = Math.max(0, Math.ceil(left)), e = new Date(nap.end); $('sleepLeft').textContent = `${s >= 3600 ? Math.floor(s / 3600) + ':' : ''}${p2(Math.floor(s / 60) % 60)}:${p2(s % 60)}`; $('sleepAt').textContent = bell.silent ? '무음 모드라 소리 없이 화면으로만 알려 드립니다' : bell.ready ? `${p2(e.getHours())}:${p2(e.getMinutes())}에 깨워 드립니다` : '알람이 울리도록 화면을 한 번 눌러 주세요';
   const pk = up + JSON.stringify(petView()); if ($('sleepPet').dataset.k !== pk) { $('sleepPet').dataset.k = pk; $('sleepPet').innerHTML = st.pet?.breed ? petPx({ ...petView(), pose: up ? 'happy' : 'sleep' }) : ''; } if (first) $('sleepUp').focus({ preventScroll: true });
 }
 function napPage() {
@@ -284,7 +299,7 @@ function napPage() {
   $('alarms').replaceChildren(...[...Object.keys(ALARMS), ...(bell.alarmFile ? ['mineA'] : [])].map(id => { const on = A.id === id, name = id === 'mineA' ? bell.alarmFile : ALARMS[id][0], h = btn(hearing === id ? '멈추기' : '들어 보기', () => hearAlarm(id)), p = btn(on ? '사용 중' : '고르기', () => { st.alarm = { ...A, id }; save(); napPage(); }, on ? 'main' : ''); h.dataset.a = 'h' + id; p.dataset.a = 'p' + id; p.setAttribute('aria-pressed', on); for (const x of [h, p]) x.setAttribute('aria-label', name + ' ' + x.textContent); return el('li', on ? 'on' : '', el('b', id === 'mineA' ? 'raw' : '', name), h, p); }));
   if (foc) $('nap').querySelector(`[data-a="${foc}"]`)?.focus({ preventScroll: true });
 }
-async function hearAlarm(id) { if (hearing === id) { bell.hush(); hearing = ''; return napPage(); } hearing = id; napPage(); if (!await bell.preview(id, alarmOf().vol, () => { if (hearing === id) { hearing = ''; napPage(); } })) { hearing = ''; napPage(); toast('소리를 낼 수 없습니다. 기기의 소리 설정을 확인해 주세요.'); } }
+async function hearAlarm(id) { if (hearing === id) { bell.hush(); hearing = ''; return napPage(); } if (hushed()) return; hearing = id; napPage(); if (!await bell.preview(id, alarmOf().vol, () => { if (hearing === id) { hearing = ''; napPage(); } })) { hearing = ''; napPage(); toast('소리를 낼 수 없습니다. 기기의 소리 설정을 확인해 주세요.'); } }
 $('napMin').addEventListener('input', () => { const m = Math.round(+$('napMin').value); if (m >= 1 && m <= 180) { st.alarm = { ...alarmOf(), min: m }; saveSoon(); napPage(); } });
 $('napGo').addEventListener('click', () => napFor($('napMin').value)); $('sleepUp').addEventListener('click', wake);
 $('sleepMore').addEventListener('click', () => { const more = nap && nap.end > Date.now() ? (nap.end - Date.now()) / 60000 : 0; bell.alarm(null); nap = { end: Date.now() + (more + 5) * 60000, from: nap?.from || Date.now(), paused: nap?.paused || false }; keepNap(); awake(); last = -1; tick(); });
@@ -297,8 +312,8 @@ for (const k of ['pointerdown', 'keydown']) document.addEventListener(k, () => {
 const bellName = id => id === 'none' ? '소리 없음' : id === 'mine' ? bell.file || '내 파일' : BELLS[id]?.[0] || '';
 let bellKey = '', playing2 = '';
 function bells() {
-  $('bellNow').textContent = bellName(st.bell.id);
-  $('mute').hidden = bell.ready || st.bell.id === 'none' || !st.pet;
+  quietView(); $('bellNow').textContent = bell.silent ? '무음 모드' : bellName(st.bell.id);
+  $('mute').hidden = bell.ready || bell.silent || st.bell.id === 'none' || !st.pet;
   if ($('sound').hidden) return;
   const key = JSON.stringify([st.bell, bell.file, playing2]); if (key === bellKey) return; bellKey = key;
   const ids = [...Object.keys(BELLS), ...(bell.file || st.bell.id === 'mine' ? ['mine'] : []), 'none'], foc = document.activeElement?.dataset?.hear || '';
@@ -310,6 +325,7 @@ function bells() {
 }
 const hear = async id => {
   if (playing2 === id) { bell.hush(); playing2 = ''; bells(); return; }
+  if (hushed()) return;
   playing2 = id; bells(); if (!await bell.preview(id, st.bell.vol, () => { if (playing2 === id) { playing2 = ''; bells(); } })) { playing2 = ''; bells(); toast('소리를 낼 수 없습니다. 기기의 소리 설정을 확인해 주세요.'); }
 };
 $('bells').addEventListener('click', e => {

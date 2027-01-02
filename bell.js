@@ -34,14 +34,15 @@ export function ting(o, to, i, t, v) {
   const f = noteOf(i);
   for (const [k, a, len] of GLASS) { if (f * k > 15000) continue; const s = o.createOscillator(), q = o.createGain(); s.frequency.value = f * k; q.gain.setValueAtTime(0, t); q.gain.linearRampToValueAtTime(v * a, t + .003); q.gain.exponentialRampToValueAtTime(.0001, t + len); s.connect(q).connect(to); s.start(t); s.stop(t + len + .02); }
 }
-export function cavern(o) {
+export function cavern(o, to = o.destination) {
   const into = o.createGain(), d = o.createDelay(1), back = o.createGain(), soft = o.createBiquadFilter(), wet = o.createGain(), lim = o.createDynamicsCompressor();
   d.delayTime.value = .21; back.gain.value = .38; wet.gain.value = .32; soft.type = 'lowpass'; soft.frequency.value = 3200;
-  into.connect(lim); into.connect(d); d.connect(soft); soft.connect(back).connect(d); soft.connect(wet).connect(lim); lim.connect(o.destination); return into;
+  into.connect(lim); into.connect(d); d.connect(soft); soft.connect(back).connect(d); soft.connect(wet).connect(lim); lim.connect(to); return into;
 }
 let cave = null;
 
-let ctx = null, mine = null, mineA = null, nap = null, armed = null, ringing = null, trial = null, set = { id: 'school', vol: .6 };
+// 모든 소리는 out을 지나 나간다. 무음 모드는 out을 닫는 것이라 미리 걸어 둔 종과 알람도 함께 조용해진다
+let ctx = null, out = null, quiet = false, mine = null, mineA = null, nap = null, armed = null, ringing = null, trial = null, set = { id: 'school', vol: .6 };
 const cache = new Map();
 const decode = d => new OfflineAudioContext(1, 44100, 44100).decodeAudioData(d.slice(0));
 async function sound(id) {
@@ -55,15 +56,17 @@ const stop = n => { if (n) { try { n.s.stop(); } catch {} n.s.disconnect(); } };
 function start(buf, at, vol, done) {
   const s = ctx.createBufferSource(), g = ctx.createGain(), len = Math.min(MAX, buf.duration); s.buffer = buf;
   g.gain.setValueAtTime(vol * 1.4, at); if (buf.duration > MAX) { g.gain.setValueAtTime(vol * 1.4, at + MAX - 1.5); g.gain.linearRampToValueAtTime(0, at + MAX); }
-  s.connect(g).connect(ctx.destination); s.start(at, 0, len); s.onended = done || null; return { s, at, end: at + len };
+  s.connect(g).connect(out); s.start(at, 0, len); s.onended = done || null; return { s, at, end: at + len };
 }
 export const bell = {
   get ready() { return ctx?.state === 'running'; },
+  get silent() { return quiet; },
+  set silent(on) { quiet = !!on; if (out) { out.gain.cancelScheduledValues(0); out.gain.value = quiet ? 0 : 1; } },
   get file() { return mine?.name || ''; },
   get alarmFile() { return mineA?.name || ''; },
   get debug() { return { armed: armed && armed.at - ctx.currentTime, id: set.id }; },
   // 브라우저는 화면을 한 번 누른 뒤에만 소리를 허락한다
-  async unlock() { try { ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') await ctx.resume(); } catch {} return this.ready; },
+  async unlock() { try { ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (!out) { out = ctx.createGain(); out.gain.value = quiet ? 0 : 1; out.connect(ctx.destination); } if (ctx.state !== 'running') await ctx.resume(); } catch {} return this.ready; },
   use(s) { if (s.id !== set.id || s.vol !== set.vol) { set = { ...s }; this.off(); } },
   off() { if (armed && (!ctx || armed.at > ctx.currentTime)) stop(armed); armed = null; },
   // 다음에 바뀌는 시각에 맞춰 소리를 미리 걸어 둔다. 탭이 뒤에 있어도 제시간에 울린다
@@ -80,10 +83,10 @@ export const bell = {
   async alarm(sec, id, vol) {
     if (sec == null) { stop(nap); nap = null; return; } if (!this.ready) return;
     const at = ctx.currentTime + Math.max(.05, sec), key = id + vol; if (nap && nap.key === key && (Math.abs(nap.at - at) < .6 || (sec <= 0 && nap.at <= ctx.currentTime))) return; if (sec < -120 || this.wait) return; this.wait = true;
-    try { const buf = await sound(id); if (!buf) return; stop(nap); const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.loop = true; g.gain.value = Math.max(.05, vol) * 1.5; s.connect(g).connect(ctx.destination); s.start(at); s.stop(at + 120 + Math.min(0, sec)); nap = { s, at, key }; } finally { this.wait = false; }
+    try { const buf = await sound(id); if (!buf) return; stop(nap); const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.loop = true; g.gain.value = Math.max(.05, vol) * 1.5; s.connect(g).connect(out); s.start(at); s.stop(at + 120 + Math.min(0, sec)); nap = { s, at, key }; } finally { this.wait = false; }
   },
   // 종소리를 '소리 없음'으로 두었으면 수정도 조용하다
-  async ting(i) { if (set.id === 'none' || set.vol <= 0 || !await this.unlock()) return false; cave ??= cavern(ctx); ting(ctx, cave, i, ctx.currentTime + .005, .1 + .32 * set.vol); return true; },
+  async ting(i) { if (quiet || set.id === 'none' || set.vol <= 0 || !await this.unlock()) return false; cave ??= cavern(ctx, out); ting(ctx, cave, i, ctx.currentTime + .005, .1 + .32 * set.vol); return true; },
   get loud() { return !!ringing && ctx.currentTime < ringing.end; },
   hush() { stop(ringing); ringing = null; stop(trial); trial = null; },
   async preview(id, vol, done) { await this.unlock(); stop(trial); trial = null; const buf = await sound(id); if (buf && this.ready) trial = start(buf, ctx.currentTime + .03, Math.max(.05, vol), done); return !!trial; },

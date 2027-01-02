@@ -741,6 +741,16 @@ export const words = {
   "기다리고 있습니다": "Wartet auf dich",
   "준비되면 계속하기를 눌러 주세요.": "Tippe auf „Fortsetzen“, wenn du bereit bist.",
   "지금까지 {n}점": "Bisher $1 Pkt.",
+  "무음 모드를 켰습니다. 이 기기에서 모든 소리가 나지 않습니다.": "Stummmodus ist an. Dieses Gerät gibt keinen Ton mehr aus.",
+  "무음 모드를 껐습니다. 이제 소리가 납니다.": "Stummmodus ist aus. Der Ton ist wieder da.",
+  "무음 모드라 소리가 나지 않습니다.": "Der Stummmodus ist an, daher kein Ton.",
+  "무음 모드라 알람이 울리지 않습니다.": "Der Stummmodus ist an, der Wecker klingelt nicht.",
+  "무음 모드라 소리 없이 화면으로만 알려 드립니다": "Stummmodus: Hinweis nur auf dem Bildschirm",
+  "무음 모드": "Stummmodus",
+  "무음 모드 켜기": "Stummmodus einschalten",
+  "무음 모드 끄기": "Stummmodus ausschalten",
+  "소리 켜기": "Ton einschalten",
+  "소리 끄기": "Ton ausschalten",
 };
 export const blocks = {
   "up": "<b>ID</b>: für Anmeldung, Freunde und Räume. <b>Später nicht änderbar.</b> 4–20 Kleinbuchstaben, Ziffern oder Unterstriche. <b>Anzeigename</b>: für andere sichtbar, jederzeit änderbar. Passwort: mindestens 8 Zeichen. Wir erfassen keine E-Mail, ein vergessenes Passwort ist daher verloren.",

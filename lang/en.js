@@ -741,6 +741,16 @@ export const words = {
   "기다리고 있습니다": "Waiting for you",
   "준비되면 계속하기를 눌러 주세요.": "Press Continue when you’re ready.",
   "지금까지 {n}점": "$1 pts so far",
+  "무음 모드를 켰습니다. 이 기기에서 모든 소리가 나지 않습니다.": "Silent mode is on. This device won’t make any sound.",
+  "무음 모드를 껐습니다. 이제 소리가 납니다.": "Silent mode is off. Sounds are back.",
+  "무음 모드라 소리가 나지 않습니다.": "Silent mode is on, so there’s no sound.",
+  "무음 모드라 알람이 울리지 않습니다.": "Silent mode is on, so the alarm won’t ring.",
+  "무음 모드라 소리 없이 화면으로만 알려 드립니다": "Silent mode: you’ll only see it on screen",
+  "무음 모드": "Silent mode",
+  "무음 모드 켜기": "Turn on silent mode",
+  "무음 모드 끄기": "Turn off silent mode",
+  "소리 켜기": "Turn sound on",
+  "소리 끄기": "Turn sound off",
 };
 export const blocks = {
   "up": "<b>ID</b>: used to log in, add friends and join rooms. <b>It can’t be changed later.</b> 4–20 lowercase letters, numbers or underscores. <b>Display name</b>: what others see; change it any time. Passwords need 8+ characters. We don’t collect email, so a lost password can’t be recovered.",

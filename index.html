@@ -30,7 +30,7 @@
     </div>
     <button type="button" id="wxBtn" aria-expanded="false" aria-controls="wx"><b id="temp"></b><span id="place">지역 설정</span></button>
   </header>
-  <div id="chips"><button type="button" id="petBtn" aria-expanded="false" aria-controls="petPop" hidden><b id="petBtnName" class="raw"></b><span id="petBtnStage"></span><span class="bar"><i></i></span></button><a class="btn raw" href="#room" id="toRoom" hidden></a><a class="btn" href="#planet" id="toPlanet" hidden>행성 공방</a><a class="btn" href="#nap" id="toNap" aria-label="낮잠" title="낮잠" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 15A8 8 0 0 1 9 5a8 8 0 1 0 10 10ZM15 4h5l-5 5h5"/></svg></a><button type="button" id="mute" hidden>눌러서 종소리 켜기</button></div>
+  <div id="chips"><button type="button" id="petBtn" aria-expanded="false" aria-controls="petPop" hidden><b id="petBtnName" class="raw"></b><span id="petBtnStage"></span><span class="bar"><i></i></span></button><a class="btn raw" href="#room" id="toRoom" hidden></a><a class="btn" href="#planet" id="toPlanet" hidden>행성 공방</a><a class="btn" href="#nap" id="toNap" aria-label="낮잠" title="낮잠" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 15A8 8 0 0 1 9 5a8 8 0 1 0 10 10ZM15 4h5l-5 5h5"/></svg></a><button type="button" id="quiet" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9Z"/><path class="wave" d="M16 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/><path class="off" d="m16.500 9.500 5 5M21.500 9.500l-5 5"/></svg></button><button type="button" id="mute" hidden>눌러서 종소리 켜기</button></div>
   <div class="pop" id="petPop" role="dialog" aria-label="펫 정보" hidden>
     <h2 id="petStage"></h2><p id="petLook" class="fine"></p><span class="bar"><i></i></span>
     <p id="petNext"></p><p id="petDays" class="fine"></p>
@@ -45,6 +45,7 @@
       <button type="button" data-m="dark"><svg class="i" viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg>다크</button>
     </div>
     <h2>종소리</h2><a class="btn" href="#sound" id="toSound"><span id="bellNow"></span></a>
+    <button type="button" class="wide" id="quietSet"></button>
     <h2 class="gap">낮잠</h2><a class="btn" href="#nap">낮잠 타이머</a>
     <h2 class="gap"><span>언어</span> <span class="raw">· Language</span></h2><select id="lang" aria-label="언어"></select>
     <h2 class="gap">도움말</h2><button type="button" class="wide" id="tourAgain">버튼 설명 다시 보기</button>
@@ -186,6 +187,7 @@
 <section class="view" id="nap" hidden aria-labelledby="naph"><div class="page narrow">
   <nav><a class="btn back" href="#clock">방으로</a></nav>
   <h1 id="naph">낮잠</h1><p class="lead">시간을 맞추고 잠깐 잡니다. 자는 동안 공부 시간은 멈추고 종소리도 울리지 않습니다.</p>
+  <div id="napQuiet" class="note quietly" hidden><span>무음 모드라 알람이 울리지 않습니다.</span><button type="button" class="loud">소리 켜기</button></div>
   <div id="napMins" role="group" aria-label="낮잠 길이"></div>
   <label for="napMin">직접 정하기 (분)</label><input id="napMin" type="number" inputmode="numeric" min="1" max="180">
   <button type="button" class="main wide" id="napGo"></button>
@@ -201,6 +203,7 @@
 <section class="view" id="sound" hidden aria-labelledby="soundh"><div class="page narrow">
   <nav><a class="btn back" href="#clock">방으로</a></nav>
   <h1 id="soundh">종소리</h1><p class="lead">교시와 쉬는 시간이 끝날 때마다 울립니다. 이 페이지가 열려 있어야 울리고, 다른 탭을 보고 있어도 울립니다.</p>
+  <div id="bellQuiet" class="note quietly" hidden><span>무음 모드라 소리가 나지 않습니다.</span><button type="button" class="loud">소리 켜기</button></div>
   <ul id="bells"></ul>
   <p id="bellMiss" class="note" hidden>이 기기에는 올린 파일이 없어 학교 종이 대신 울립니다. 파일을 다시 올려 주세요.</p>
   <label for="vol">소리 크기</label><input type="range" id="vol" min="0" max="100" step="5">

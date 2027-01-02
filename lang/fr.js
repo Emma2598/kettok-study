@@ -741,6 +741,16 @@ export const words = {
   "기다리고 있습니다": "On vous attend",
   "준비되면 계속하기를 눌러 주세요.": "Touchez Continuer quand vous êtes prêt.",
   "지금까지 {n}점": "$1 pts pour l’instant",
+  "무음 모드를 켰습니다. 이 기기에서 모든 소리가 나지 않습니다.": "Mode silencieux activé. Cet appareil n’émettra aucun son.",
+  "무음 모드를 껐습니다. 이제 소리가 납니다.": "Mode silencieux désactivé. Le son est de retour.",
+  "무음 모드라 소리가 나지 않습니다.": "Le mode silencieux est activé : aucun son.",
+  "무음 모드라 알람이 울리지 않습니다.": "Le mode silencieux est activé : l’alarme ne sonnera pas.",
+  "무음 모드라 소리 없이 화면으로만 알려 드립니다": "Mode silencieux : alerte à l’écran seulement",
+  "무음 모드": "Mode silencieux",
+  "무음 모드 켜기": "Activer le mode silencieux",
+  "무음 모드 끄기": "Désactiver le mode silencieux",
+  "소리 켜기": "Activer le son",
+  "소리 끄기": "Couper le son",
 };
 export const blocks = {
   "up": "<b>Identifiant</b> : sert à se connecter, ajouter des amis et rejoindre des salles. <b>Il ne peut pas être modifié.</b> 4 à 20 minuscules, chiffres ou tirets bas. <b>Nom affiché</b> : visible et modifiable. Mot de passe : 8 caractères minimum. Aucun e-mail n’est demandé, un mot de passe perdu est donc irrécupérable.",
