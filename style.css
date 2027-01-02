@@ -374,3 +374,6 @@ html:lang(zh) *,html:lang(ja) *{word-break:normal!important;line-break:strict}ht
 @media(max-height:520px){#flight{left:16px;right:auto;max-width:28vw;text-align:left}#fTip{padding:0;font-size:13px}#fInfo{display:block;margin:4px 0 0}}
 #chips #quiet{padding:0 8px;min-width:42px;flex:none}#quiet .off,#quiet.on .wave{display:none}#quiet.on .off{display:inline}#quiet.on{opacity:.8}#quietSet{margin:8px 0 18px}.quietly:not([hidden]){display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.touring #quiet{display:none}@media(max-width:700px){#chips #quiet{order:-1}}
 #quietSet{background:var(--fill)}#sleepAt{word-break:keep-all;text-align:center}
+#sell{margin:14px 0 6px;padding:14px 14px 6px;background:var(--back);box-shadow:inset 0 -4px 0 var(--edge)}#sell h3{margin:0 0 6px;font:400 19px Galmuri,sans-serif}#sell p{margin:0 0 6px}#sell p b{margin-right:8px}#sellGo{background:var(--fill)}#sellDone{color:#b06a00;font-weight:700}.dark #sellDone{color:#ffcf5a}#sellDone:empty{display:none}#sell .fine{margin:8px 0}#attend{max-height:calc(100dvh - 24px);overflow:auto}
+#sell{margin:0 0 16px}#sellGo{height:auto;min-height:44px;padding:8px 10px;white-space:normal;line-height:1.3}
+@media(max-width:700px){#chips #toRoom:not([hidden])~#mute{display:none}}

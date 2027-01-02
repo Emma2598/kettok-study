@@ -49,7 +49,9 @@ Tap the speaker button next to the moon, or press `M`, to turn every sound off o
 
 - Pet it, feed it and play with it during breaks to earn points. It grows from baby to adult.
 - Spend coins on beds, houses, toys, snacks, clothes and accessories.
+- After period 8 of the default timetable, press **Keep studying** for an open session with no periods that pays **3 coins a minute**. Press **Finish** to end it.
 - You get 1 coin per minute studied and 50 coins for each day you show up, with a bonus every five days in a row.
+- Tap your coins to sell saved break time for **2 coins a minute**. You can sell up to as many minutes as you studied that day, and sales are final.
 
 ## Themes
 

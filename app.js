@@ -2,7 +2,7 @@ import { LANGS, T as tr, lang, setLang } from './i18n.js';
 import { World, WORLDS, cleanWorld } from './world.js';
 import { CUSTOM, PARTS, MOST, PLANET0, cleanPlanet, cleanPlanets, colorOf, drawPlanet, isColor, missing, partId, partPrice } from './planet.js';
 import { sunAt } from './sun.js';
-import { SINCE, presence, POP0, THEMES, MINE, isHex, cleanTheme, themeColors, attendance, WIN, shiftDay, weekOf, isSettled, streakPrizes, BASE, build, cleanSystem, hm, LIMIT, minutes, summary, BONUS, DAILY, EVERY, HUES, PER_COIN, RESET, p2, nowAt, study, at, palette, blank, clone, same, merge, homeOf, wearOf, safeScreen } from './core.js';
+import { EXTRA, SELL, sellable, SINCE, presence, POP0, THEMES, MINE, isHex, cleanTheme, themeColors, attendance, WIN, shiftDay, weekOf, isSettled, streakPrizes, BASE, build, cleanSystem, hm, LIMIT, minutes, summary, BONUS, DAILY, EVERY, HUES, PER_COIN, RESET, p2, nowAt, study, at, palette, blank, clone, same, merge, homeOf, wearOf, safeScreen } from './core.js';
 import { BREEDS, breedsOf, cleanLook, eyeName, randomEye } from './breeds.js';
 import { CARE, FURN, GOODS, KIND, STAGES, goodsFor, stageOf } from './pet.js';
 import { UNIT, itemPx, petPx } from './pixel.js';
@@ -47,7 +47,7 @@ const chosen = () => { const s = st.systems[st.sys]; return s && !s.del ? cleanS
 const today = () => st.days[day] || { log: [], ok: true };
 function openDay() {
   let ch = false;
-  for (const d of Object.keys(st.days)) if (d < day) { st.bank[d] = Math.max(st.bank[d] || 0, study(st.days[d].log, 86400 + RESET, planOf(st.days[d])).sum); delete st.days[d]; ch = true; }
+  for (const d of Object.keys(st.days)) if (d < day) { const s = study(st.days[d].log, 86400 + RESET, planOf(st.days[d])); st.bank[d] = Math.max(st.bank[d] || 0, s.sum); if (s.x) st.extra[d] = Math.max(st.extra[d] || 0, s.x); delete st.days[d]; ch = true; }
   if (!st.days[day]) {
     const plan = { ...chosen(), from: 0, base: 0, anchor: null };
     st.days[day] = { log: [], plan, ok: (!plan.def && !plan.start) || study([], nowAt().t, plan).sum < 60 }; ch = true;
@@ -77,16 +77,18 @@ function onState(remote, cached, pending) {
 const total = o => Object.values(o).reduce((a, b) => a + b, 0);
 const spent = () => Object.keys(st.owned).reduce((s, k) => s + (GOODS[k]?.price || partPrice(k)), 0) + Object.keys(st.bought).reduce((s, k) => s + (GOODS[k]?.price || 0) * st.bought[k], 0);
 const earned = () => total(st.bank) + (v ? v.sum : 0);
-const coins = () => Math.max(0, Math.floor(earned() / PER_COIN) + attendance(st.attend, day).coins + total(st.prize) - spent());
+const coins = () => Math.max(0, Math.floor(earned() / PER_COIN) + (EXTRA - 1) * Math.floor((total(st.extra) + (v ? v.x : 0)) / 60) + attendance(st.attend, day).coins + total(st.prize) + total(st.sold) * SELL - spent());
 function press(k) {
   tick();
   const { t } = nowAt(), log = today().log;
   if (k === 'skip' && (v.idle || (v.kind === 'end' && v.flex))) {   // 누를 때 시작하는 시간표를 시작하거나 한 번 더
-    const d = today(); d.plan = { ...planOf(d), base: v.sum, from: t, anchor: t, saved: v.saved }; log.length = 0;
-  } else if (k === 'undo') log.pop();
+    const d = today(); d.plan = { ...planOf(d), base: v.sum, from: t, anchor: t, saved: v.saved, extra: v.x }; log.length = 0;
+  } else if (k === 'undo') { if (log.at(-1)?.k !== 'sell') log.pop(); }
   else if (k === 'play') log.push({ t, k: v.on ? 'pause' : 'resume' });
-  else if (k === 'stop' && v.kind === 'class') log.push({ t, k, i: v.i });
-  else if (k === 'break' && v.saved >= 60 && (v.brk || (v.kind === 'class' && v.on))) log.push({ t, k });
+  else if (k === 'skip' && v.ex) log.push({ t, k: 'done' });
+  else if (k === 'skip' && v.kind === 'end' && v.more) log.push({ t, k: 'extra' });
+  else if (k === 'stop' && v.kind === 'class' && !v.ex) log.push({ t, k, i: v.i });
+  else if (k === 'break' && v.saved >= 60 && (v.brk || (v.kind === 'class' && v.on && !v.ex))) log.push({ t, k });
   else if (k === 'skip' && v.brk) log.push({ t, k: 'back' });
   else if (k === 'skip' && v.kind === 'rest') log.push({ t, k, i: v.next });
   else if (k === 'fresh') log.push({ t, k });
@@ -226,17 +228,17 @@ function tick() {
   if (was && was.day === day && was.v.ends != null && n.t >= was.v.ends && n.t - was.v.ends < 4) ring2(was.v);
   was = { day, v };
   $('total').innerHTML = digits(v.show);
-  $('total').setAttribute('aria-label', (v.kind === 'end' ? '오늘 총 공부 시간 ' : '이번 교시 공부 시간 ') + (v.show >= 3600 ? Math.floor(v.show / 3600) + '시간 ' : '') + Math.floor(v.show / 60) % 60 + '분');
+  $('total').setAttribute('aria-label', (v.kind === 'end' ? '오늘 총 공부 시간 ' : v.ex ? '추가 공부 시간 ' : '이번 교시 공부 시간 ') + (v.show >= 3600 ? Math.floor(v.show / 3600) + '시간 ' : '') + Math.floor(v.show / 60) % 60 + '분');
   $('total').classList.toggle('long', v.show >= 36000);
   napTick(); $('name').textContent = v.name; $('time').textContent = v.time;
   document.body.classList.toggle('off', !v.on && v.kind !== 'end');
   document.body.classList.toggle('free', v.kind !== 'class');
   if (playing !== v.on) { playing = v.on; for (const b of all('.play')) { b.innerHTML = v.on ? PAUSE : PLAY; b.title = v.on ? '일시 정지' : '다시 시작'; b.setAttribute('aria-label', b.title); } }
   for (const b of all('.play')) b.hidden = !(v.kind === 'class' || (v.kind === 'rest' && !v.on));
-  for (const b of all('.skip')) { b.hidden = !(v.kind === 'rest' || (v.kind === 'end' && v.flex)); b.lastElementChild.textContent = v.kind === 'end' ? '한 번 더' : v.brk ? '이어서 공부' : '지금 시작'; }
-  const useB = v.saved >= 60 && (v.brk || (v.kind === 'class' && v.on)), mB = Math.min(10, Math.floor(v.saved / 60)); for (const b of all('.brk')) { b.hidden = !useB; if (useB) { b.firstElementChild.textContent = v.brk ? `${mB}분 더 쉬기` : `쉬는 시간 ${mB}분 쓰기`; b.lastElementChild.textContent = `모은 시간 ${minutes(Math.floor(v.saved / 60))}`; } }
-  document.querySelector('[data-press=stop]').hidden = v.kind !== 'class';
-  document.querySelector('[data-press=undo]').disabled = !today().log.length;
+  for (const b of all('.skip')) { b.hidden = !(v.kind === 'rest' || (v.kind === 'end' && (v.flex || v.more)) || v.ex); b.lastElementChild.textContent = v.ex ? '공부 마치기' : v.kind === 'end' ? v.more ? '계속 공부하기' : '한 번 더' : v.brk ? '이어서 공부' : '지금 시작'; }
+  const useB = v.saved >= 60 && (v.brk || (v.kind === 'class' && v.on && !v.ex)), mB = Math.min(10, Math.floor(v.saved / 60)); for (const b of all('.brk')) { b.hidden = !useB; if (useB) { b.firstElementChild.textContent = v.brk ? `${mB}분 더 쉬기` : `쉬는 시간 ${mB}분 쓰기`; b.lastElementChild.textContent = `모은 시간 ${minutes(Math.floor(v.saved / 60))}`; } }
+  document.querySelector('[data-press=stop]').hidden = v.kind !== 'class' || v.ex;
+  document.querySelector('[data-press=undo]').disabled = !today().log.length || today().log.at(-1).k === 'sell';   // 판 시간은 되돌릴 수 없다
   $('ask').hidden = today().ok || !st.pet;
   $('join').hidden = !(C.enabled && C.ready && !C.uid);
   if (!today().ok) { const m = Math.floor(v.sum / 60); $('askt').textContent = `시간표대로 지나간 ${m >= 60 ? Math.floor(m / 60) + '시간 ' : ''}${m % 60}분도 공부한 시간으로 넣을까요?`; }
@@ -285,7 +287,7 @@ async function napFor(min) { min = Math.min(180, Math.max(1, Math.round(+min) ||
 function wake() { const was = nap; nap = null; keepNap(); bell.alarm(null); lock?.release().catch(() => {}); lock = null; $('sleep').hidden = true; last = -1; tick(); if (was?.paused && !v.on) press('play'); route(); }
 function napTick() {
   if (!nap) return;
-  if (v.kind === 'class' && v.on) { nap.paused = true; keepNap(); const t = nowAt().t, log = today().log; log.push({ t: Math.min(t, Math.max(t - Math.floor((Date.now() - nap.from) / 1000), v.list[v.i].a, log.at(-1)?.t || 0)), k: 'pause' });   // 화면이 멈춰 있었더라도 잠든 때부터, 또는 교시가 시작된 때부터 멈춘 것으로 센다
+  if (v.kind === 'class' && v.on) { nap.paused = true; keepNap(); const t = nowAt().t, log = today().log; log.push({ t: Math.min(t, Math.max(t - Math.floor((Date.now() - nap.from) / 1000), v.list[v.i]?.a ?? v.exAt, log.at(-1)?.t || 0)), k: 'pause' });   // 화면이 멈춰 있었더라도 잠든 때부터, 또는 교시가 시작된 때부터 멈춘 것으로 센다
      save(); v = at(today().log, nowAt().t, planOf(today())); }
   const left = (nap.end - Date.now()) / 1000, A = alarmOf(), up = left <= 0, first = $('sleep').hidden; bell.alarm(left, A.id, A.vol); $('sleep').hidden = false; $('clock').inert = true;
   if (up && !nap.rang) { nap.rang = true; if (document.hidden && 'Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(s => s.showNotification(tr('케똑스터디'), { body: tr('일어날 시간입니다!'), icon: 'icons/icon-192.png', tag: 'nap', silent: bell.silent })).catch(() => {}); }
@@ -390,7 +392,7 @@ $('todoForm').addEventListener('submit', e => {
 // ── 시간표 만들기 ── 바꿔도 지금까지 공부한 시간은 base에 옮겨 그대로 남는다
 function useSystem(id, again) {
   tick(); const d = today(), { t } = nowAt(); if (id === st.sys && !again) return;
-  const base = v.sum; st.sys = id; d.plan = { ...chosen(), from: t, base, anchor: null, saved: v.saved }; d.log = []; d.ok = true;
+  const base = v.sum; st.sys = id; d.plan = { ...chosen(), from: t, base, anchor: null, saved: v.saved, extra: v.x }; d.log = []; d.ok = true;
   scene.busy = 0; was = null; save(); last = -1; tick(); systems();
   toast(`"${chosen().name}" 시간표로 바꿨습니다.${v.idle ? ' 방에서 지금 시작을 누르면 1교시가 시작됩니다.' : ''}`);
 }
@@ -455,8 +457,21 @@ function showAttend(fresh) {
   $('attendWhy').textContent = bonus > 0 ? `출석 ${DAILY}코인에 ${n}일 연속 보너스 ${bonus}코인을 더했습니다.` : '';
   $('stamps').innerHTML = Array.from({ length: EVERY }, (_, i) => { const d = cyc * EVERY + i + 1; return `<li class="${d <= n ? 'got' : ''}${d === n && fresh ? ' new' : ''}"><i></i><span>${d}일</span><small>+${DAILY + (d % EVERY ? 0 : d / EVERY * BONUS)}</small></li>`; }).join('');
   $('attendNext').textContent = `${left}일 더 이어서 출석하면 보너스 ${next * BONUS}코인을 받습니다. 하루를 빠뜨리면 1일째부터 다시 셉니다.`;
-  $('attend').showModal();
+  $('sell').hidden = fresh || !st.pet; $('sellDone').textContent = ''; sellView(true);
+  $('attend').showModal(); $('attend').scrollTop = 0;
 }
+// ── 모은 쉬는 시간 팔기 ──
+function sellView(reset) {
+  const sold = st.sold[day] || 0, have = Math.floor(v.saved / 60), max = sellable(v, sold), r = $('sellMin'); r.max = Math.max(1, max); if (reset || +r.value > max) r.value = Math.max(1, max);
+  const m = Math.min(max, +r.value); $('sellHave').textContent = have ? `모은 시간 ${minutes(have)}` : '모은 쉬는 시간이 없습니다.';
+  $('sellRow').hidden = !max; $('sellGo').textContent = `${m}분 팔고 ${m * SELL}코인 받기`; r.setAttribute('aria-valuetext', `${m}분`);
+  $('sellWhy').textContent = !have ? '쉬는 시간에 "지금 시작"을 누르면 남은 시간이 모입니다.' : max < have ? '하루에 공부한 시간만큼만 팔 수 있습니다.' : '판 시간은 되돌릴 수 없습니다.';
+}
+$('sellMin').addEventListener('input', () => sellView());
+$('sellGo').addEventListener('click', () => {
+  const d0 = day, want = +$('sellMin').value; tick(); const m = Math.min(want, sellable(v, st.sold[day] || 0)); if (d0 !== day || m < 1) return sellView(true);
+  today().log.push({ t: nowAt().t, k: 'sell', m }); st.sold[day] = (st.sold[day] || 0) + m; save(); last = -1; tick(); sellView(true); $('sellDone').textContent = `${m}분을 팔아 ${m * SELL}코인을 받았습니다.`;
+});
 $('purse').addEventListener('click', () => showAttend(false));
 
 // ── 펫 데려오기 ──
@@ -1092,7 +1107,7 @@ const TOUR = [
   [() => [T('.wallclock')], '벽시계', '누르면 나만의 시간표를 만들 수 있어요. 공부 시간과 쉬는 시간, 교시 수를 마음대로 정해요.'],
   [() => [T('.cal')], '달력', '누르면 할 일 목록으로 뒤집혀요. 못 끝낸 일은 다음 날로 넘어가요.'],
   [() => [T('button.window')], '창문', '밖은 진짜 시간에 맞춰 밝아지고 어두워져요.\n누르면 물이 차오르는 시계 화면으로 바뀌어요.'],
-  [() => [$('purse')], '코인', '공부 1분에 1코인, 출석하면 하루 50코인이에요. 누르면 출석 도장을 볼 수 있어요.'],
+  [() => [$('purse')], '코인', '공부 1분에 1코인, 출석하면 하루 50코인이에요. 누르면 출석 도장을 보고, 모은 쉬는 시간을 1분에 2코인으로 팔 수 있어요.'],
   [() => [$('meBtn'), $('rankBtn')], '친구와 랭킹', '왼쪽은 프로필이에요. 친구를 추가하고 룸을 만들어 함께 공부해요.\n오른쪽 트로피는 랭킹이에요. 참여하고 싶을 때만 참여하면 돼요.'],
   [() => [$('lookBtn'), $('wxBtn')], '설정과 날씨', '설정에서 테마 색, 다크 모드, 종소리, 언어를 바꿔요.\n오른쪽에서 지역을 정하면 창밖에 진짜 날씨가 나와요.'],
   ['', '이제 시작해요!', '이 설명은 설정의 "버튼 설명 다시 보기"에서 언제든지 다시 볼 수 있어요.\n오늘도 같이 힘내요!'],

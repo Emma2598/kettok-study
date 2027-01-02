@@ -270,7 +270,7 @@
 </div>
 
 <dialog id="dlg"><form method="dialog"><p id="dlgText"></p><div id="dlgBody"></div><div class="row"><button value="no" id="dlgNo">취소</button><button value="yes" class="main" id="dlgYes">확인</button></div></form></dialog>
-<dialog id="attend" aria-labelledby="attendT"><form method="dialog"><h2 id="attendT"></h2><p id="attendGain"></p><ul id="stamps"></ul><p id="attendWhy" class="fine"></p><p id="attendNext" class="fine"></p><p class="fine">공부 1분마다 1코인, 출석하는 날마다 50코인이 쌓입니다.</p><button class="main wide">확인</button></form></dialog>
+<dialog id="attend" aria-labelledby="attendT"><form method="dialog"><h2 id="attendT"></h2><p id="attendGain"></p><ul id="stamps"></ul><section id="sell" aria-labelledby="sellT" hidden><h3 id="sellT">모은 쉬는 시간 팔기</h3><p><b id="sellHave"></b> <span>1분에 2코인</span></p><div id="sellRow"><input type="range" id="sellMin" min="1" max="1" step="1" aria-label="팔 시간 (분)"><button type="button" class="wide" id="sellGo"></button></div><p id="sellDone" role="status"></p><p class="fine" id="sellWhy"></p></section><p id="attendWhy" class="fine"></p><p id="attendNext" class="fine"></p><p class="fine">공부 1분마다 1코인, 8교시 뒤에 계속 공부하면 3코인, 출석하는 날마다 50코인이 쌓입니다.</p><button class="main wide">확인</button></form></dialog>
 <dialog id="cam"><p>친구의 QR 코드를 화면에 비춰 주세요.</p><video id="video" playsinline muted></video><button type="button" id="camOff">닫기</button></dialog>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="opening.js"></script>
