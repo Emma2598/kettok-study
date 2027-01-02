@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>개인정보 처리방침</title>
 <style>body{max-width:640px;margin:0 auto;padding:32px 20px 64px;background:#fff;color:#1d3757;font:16px/1.7 "Apple SD Gothic Neo","Malgun Gothic",sans-serif}h1{font-size:30px;line-height:1.2}h2{margin-top:32px;font-size:19px}mark{background:#ffe9a8}</style></head><body>
+<p><a href="#en">English version</a></p>
 <h1>케똑스터디 개인정보 처리방침</h1>
 <h2>모으는 정보</h2>
 <ul><li>계정: 아이디, 디스플레이 네임, 프로필 사진(올린 경우). 비밀번호는 Google Firebase Authentication이 처리하며 운영자는 볼 수 없습니다.</li><li>공부 기록: 버튼을 누른 시각, 날짜별 공부 시간, 출석한 날짜, 코인, 종소리와 낮잠 알람 설정, 할 일 목록, 만든 시간표, 펫의 이름과 성장 기록, 산 물건과 놓은 자리, 화면 색 설정과 만든 테마, 만든 행성, 비행 게임 점수, 버튼 설명을 보았는지.</li><li>지역: 직접 고른 지역의 이름과 좌표. 기기의 위치 정보는 읽지 않습니다.</li><li>친구 관계와 룸 참여 정보.</li><li>랭킹: 참여한 경우에만 날짜별, 주별 공부 시간과 방의 모습. 비행 랭킹에 따로 참여하면 주별 비행 최고 점수.</li><li>지금 상태: 친구가 있는 경우 공부 중, 쉬는 시간, 일시 정지 여부와 마지막으로 소식을 보낸 시각.</li></ul>
@@ -14,4 +15,20 @@
 <p>계정이 있는 동안 보관합니다. 프로필 화면의 "계정 삭제"를 누르면 계정과 기록, 사진, 친구, 룸, 랭킹 정보가 지워집니다. Google의 로그인 시스템과 백업에서는 최대 180일 안에 지워집니다. 비밀번호를 잊어 직접 삭제할 수 없으면 아래 이메일로 알려 주세요.</p>
 <h2>연락처</h2>
 <p>운영자: 케똑스터디 운영자<br>이메일: <a href="mailto:kettokstudyadmin@gmail.com">kettokstudyadmin@gmail.com</a><br>시행일: 2027년 1월 2일</p>
+<hr style="margin:56px 0"><section id="en" lang="en">
+<h1>Kettok Study privacy policy</h1>
+<h2>What is collected</h2>
+<ul><li>Account: ID, display name and profile photo, if you upload one. Passwords are handled by Google Firebase Authentication and the operator cannot see them.</li><li>Study records: button presses, study time by day, attendance, coins, bell and nap alarm settings, to-dos, timetables, your pet's name and growth, items and where you placed them, colors and themes, planets, flight game scores, and whether you have seen the button guide.</li><li>Region: the name and coordinates of the region you choose. Your device's location is never read.</li><li>Friends and rooms you are in.</li><li>Ranking, only if you join: daily and weekly study time and how your room looks. If you separately join the flight ranking, your best flight score of each week.</li><li>Current status, if you have friends: whether you are studying, on a break or paused, and when your app last checked in.</li></ul>
+<h2>How it is used and who sees it</h2>
+<p>Only to keep your records across devices, show the weather, and run friends and rooms. Logged-in users who know your ID can see your display name and photo. People in the same room see your ID, display name, photo, timer, timetable in use, theme, planets, pet and furniture. Friends see whether you are studying, on a break, away, or checked in today. If you join the ranking, every logged-in user can see your ID, display name, photo, study time, rank, room, planets and pet, plus your best flight score if you joined the flight ranking. If you choose to show your study record, they also see your join date, total study time and study time by day; you can hide it again on the ranking page. Leaving the ranking deletes what was uploaded there. To-dos and your region are never shown to others.</p>
+<h2>Services used</h2>
+<ul><li>Google Firebase Firestore: stores profiles, records, region, friends, rooms and ranking in Seoul, South Korea (asia-northeast3).</li><li>Google Firebase Authentication: handles login. A login address made from your ID, your password, IP address and browser information are processed on Google servers in the United States. IP address and browser information are used for security and to prevent abuse, and IP logs are kept for a few weeks.</li><li>Open-Meteo: receives the region name or coordinates you enter, to find places and fetch weather.</li><li>jsDelivr: delivers a font file.</li></ul>
+<h2>Camera, photos and sounds</h2>
+<p>The camera is used only to read QR codes; nothing is saved or sent. Only the photo you choose is uploaded, in a reduced size. Sound files for the bell or alarm stay on your device.</p>
+<h2>Keeping and deleting</h2>
+<p>Data is kept while you have an account. "Delete account" on the profile page removes your account, records, photo, friends, rooms and ranking data. Google's login system and backups are cleared within 180 days. If you forgot your password and cannot delete the account yourself, please email us.</p>
+<h2>Contact</h2>
+<p>Operator: Kettok Study<br>Email: <a href="mailto:kettokstudyadmin@gmail.com">kettokstudyadmin@gmail.com</a><br>Effective January 2, 2027</p>
+</section>
+<script>try { const l = localStorage.getItem('study-clock-lang'); if (l && l !== 'ko' && !location.hash) document.getElementById('en').scrollIntoView(); } catch {}</script>
 </body></html>

@@ -49,7 +49,7 @@ export const words = {
   "비밀번호": "Passwort",
   "비밀번호 확인": "Passwort bestätigen",
   "디스플레이 네임": "Anzeigename",
-  "개인정보 처리방침": "Datenschutz (Koreanisch)",
+  "개인정보 처리방침": "Datenschutz (Englisch)",
   "아직 서버가 연결되지 않아 로그인, 친구, 룸을 쓸 수 없습니다. DEVELOPER.md의 1단계를 마치면 이 자리에 로그인 화면이 나타납니다.": "Kein Server verbunden: Anmeldung, Freunde und Räume fehlen. Siehe Schritt 1 in DEVELOPER.md.",
   "언제든지 바꿀 수 있습니다.": "Jederzeit änderbar.",
   "사진 지우기": "Foto entfernen",

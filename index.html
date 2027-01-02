@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>케똑스터디</title>
-<meta name="description" content="시간표에 맞춰 움직이는 공부 시계. 공부해서 모은 코인으로 강아지나 고양이를 돌보고 친구와 함께 공부합니다.">
+<title>Kettok Study</title>
+<meta name="description" content="케똑스터디 (Kettok Study): a study timer you share with a tiny pixel cat or dog. Study, earn coins, care for your pet and study with friends.">
 <meta name="application-name" content="케똑스터디">
 <meta name="apple-mobile-web-app-title" content="케똑스터디">
 <meta name="theme-color" content="#e6f4fe">
@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=4">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="style.css">
-<script>(c => { try { const l = localStorage.getItem('study-clock-lang'); if (l && l !== 'ko') { c.add('wait'); setTimeout(() => c.remove('wait'), 4000); } if (!sessionStorage.getItem('study-clock-hi')) { c.add('hi'); setTimeout(() => c.remove('hi'), 8000); } } catch {} })(document.documentElement.classList)</script>
+<script>(c => { try { const q = new URLSearchParams(location.search).get('lang'); if (/^(ko|en|fr|ru|zh|ja|de)$/.test(q)) { localStorage.setItem('study-clock-lang', q); const u = new URL(location); u.searchParams.delete('lang'); history.replaceState(null, '', u); } let l = localStorage.getItem('study-clock-lang'); if (!l) { l = Object.keys(localStorage).some(k => k.startsWith('study-clock')) ? 'ko' : 'en'; localStorage.setItem('study-clock-lang', l); } if (l !== 'ko') { c.add('wait'); setTimeout(() => c.remove('wait'), 4000); } if (!sessionStorage.getItem('study-clock-hi')) { c.add('hi'); setTimeout(() => c.remove('hi'), 8000); } } catch {} })(document.documentElement.classList)</script>
 </head>
 <body>
 <div id="opening" class="raw" aria-hidden="true"><p><b>케</b><b>똑</b><b>스</b><b>터</b><b>디</b></p><i></i><img src="icons/ball.png" alt=""></div>

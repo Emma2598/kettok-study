@@ -1,10 +1,12 @@
 // 여는 장면: 발바닥 스톱워치가 케똑스터디 글자를 하나씩 밟으며 뿅뿅 튀다가 바닥에 내려 데굴데굴 굴러 나간다. 앱을 새로 열 때 한 번만 나온다
 const root = document.documentElement, box = document.getElementById('opening');
 if (root.classList.contains('hi')) {
+  let ko = true; try { ko = (localStorage.getItem('study-clock-lang') || 'ko') === 'ko'; } catch {}
+  if (!ko) box.querySelector('p').replaceChildren(...[...'KETTOK'].map(c => Object.assign(document.createElement('b'), { textContent: c })));   // 한국어가 아니면 영어 글자로
   const L = [...box.querySelectorAll('b')], ball = box.querySelector('img'), dot = box.querySelector('i'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches; let over = false;
   const end = () => { if (over) return; over = true; try { sessionStorage.setItem('study-clock-hi', '1'); } catch {} box.classList.add('bye'); setTimeout(() => root.classList.remove('hi'), 320); };
   box.addEventListener('pointerdown', end); addEventListener('keydown', end, { once: true }); setTimeout(end, 7000);
-  const ready = Promise.race([Promise.all([document.fonts.load('40px Galmuri', '케똑스터디').catch(() => {}), ball.decode?.().catch(() => {})]), new Promise(r => setTimeout(r, 700))]);
+  const ready = Promise.race([Promise.all([document.fonts.load('40px Galmuri', '케똑스터디KETTOK').catch(() => {}), ball.decode?.().catch(() => {})]), new Promise(r => setTimeout(r, 700))]);
   ready.then(() => {
     box.classList.add('go'); if (calm) return void setTimeout(end, 900);
     const w = ball.offsetWidth, h = ball.offsetHeight, at = L.map(e => e.getBoundingClientRect()), tall = at[0].height * .8, foot = at[0].top + at[0].height * .92, head = foot - tall, N = L.length, W = innerWidth, sin = Math.sin, pi = Math.PI;

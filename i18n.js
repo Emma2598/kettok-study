@@ -1,6 +1,6 @@
-// 언어. 앱의 문구는 한국어로 쓰고, 다른 언어를 고르면 화면에 나타나는 문구를 lang/의 사전으로 바꾼다
+// 언어. 처음 오는 기기는 영어로 시작한다(index.html의 첫 줄에서 정한다). 앱의 문구는 한국어로 쓰고, 다른 언어를 고르면 화면에 나타나는 문구를 lang/의 사전으로 바꾼다
 export const LANGS = { ko: '한국어', en: 'English', fr: 'Français', ru: 'Русский', zh: '中文', ja: '日本語', de: 'Deutsch' };
-const KEY = 'study-clock-lang', KO = /[가-힣]/; let now = 'ko'; try { const v = localStorage.getItem(KEY); if (Object.hasOwn(LANGS, v)) now = v; } catch {}
+const KEY = 'study-clock-lang', KO = /[가-힣]/; let now = 'en'; try { const v = localStorage.getItem(KEY); if (Object.hasOwn(LANGS, v)) now = v; } catch {}
 export const lang = now;
 export function setLang(id) { if (!Object.hasOwn(LANGS, id) || id === lang) return; try { localStorage.setItem(KEY, id); } catch {} location.reload(); }
 let words = null, rules = [], blocks = {}; const memo = new Map();

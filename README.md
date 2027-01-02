@@ -1,217 +1,90 @@
-<p align="center"><img src="icons/icon-192.png" width="120" alt="케똑스터디 로고"></p>
+<p align="center"><img src="icons/icon-192.png" width="120" alt="Kettok Study logo: a stopwatch with a paw print"></p>
 
-# 케똑스터디 사용 설명서
+# Kettok Study
 
-강아지나 고양이 한 마리와 함께 공부하는 타이머입니다. 이름은 **cat + dog + study**에서 왔습니다.
+[한국어 설명서](README.ko.md) · [Developer notes (Korean)](DEVELOPER.md)
 
-**바로 열기 → <https://emma2598.github.io/kettok-study/>**
+A study timer you share with a tiny pixel cat or dog. You study, you earn coins, your pet gets a nicer life. The name comes from **cat + dog + study** in Korean.
 
-![펫 방 화면](icons/shot-wide.png)
+**Open it → <https://emma2598.github.io/kettok-study/>**
 
-## 시작하기
+It runs in the browser, so there is nothing to download. It is free and has no ads.
 
-1. 위 주소를 엽니다. 설치하지 않아도 바로 쓸 수 있습니다.
-2. **계정 만들고 데려오기**를 눌러 가입합니다.
-   - **아이디**는 친구 추가에도 쓰이며, 나중에 바꿀 수 없습니다.
-   - **비밀번호 찾기가 없습니다.** 비밀번호를 꼭 적어 두세요.
-3. 강아지나 고양이를 고르고 이름을 지어 줍니다. 한 마리만 데려올 수 있고, 나중에 바꿀 수 없습니다.
-4. 데려온 펫이 버튼을 하나씩 설명해 줍니다. **설정 → 버튼 설명 다시 보기**에서 다시 볼 수 있습니다.
+![Pet room with a Siamese cat, a big study clock and a wall calendar](icons/en-room.png)
 
-### 홈 화면에 설치하기
+## Getting started
 
-설치하면 앱처럼 한 번에 열 수 있습니다.
+1. Open the link above and choose **Sign up and adopt**.
+2. Pick an ID and a password. Your ID can't be changed later, and **there is no password recovery** because the app never asks for an email. Write the password down!
+3. Choose a dog or a cat, pick a breed and coat, and give it a name. You get one pet, and it stays with you.
+4. Your new pet shows you around the buttons.
 
-- **아이폰, 아이패드:** Safari에서 공유 버튼 → 홈 화면에 추가
-- **안드로이드:** Chrome에서 메뉴(⋮) → 홈 화면에 추가
-- **컴퓨터:** Chrome이나 Edge 주소창 오른쪽의 설치 아이콘
+**Put it on your home screen:** in Safari, Share → Add to Home Screen. In Chrome on Android, menu → Add to Home screen. On a computer, use the install icon in the address bar.
 
-설치한 앱을 처음 열었을 때 펫이 보이지 않으면 같은 아이디로 로그인하세요.
+## How the clock works
 
-### 언어 바꾸기
+The day is split into study periods and breaks, like school. The big number is your study time in the current period.
 
-**설정 → 언어**에서 한국어, 영어, 프랑스어, 러시아어, 중국어, 일본어, 독일어를 고를 수 있습니다. 기기마다 따로 기억합니다. 이 설명서와 개인정보 처리방침은 한국어로만 있습니다.
+- The default timetable has eight periods, from 09:00 to 00:40 in your local time.
+- Tap the **wall clock** to build your own timetable, such as 25/5 or 50/10, with long breaks for meals. It can start at a set time or whenever you press the button.
+- **The clock keeps running when the app is closed**, so press pause when you stop studying.
 
-## 공부 시계
+### Save your breaks for later
 
-가운데 숫자가 이번 교시에 공부한 시간이고, 아래에 몇 교시인지와 시작, 끝 시각이 나옵니다. 시간표에 맞춰 저절로 흘러갑니다.
+Press **Start now** during a break and the time you skipped is saved. While studying, **Take a 10 min break** uses it up in 10-minute pieces. Saved time resets at 4 a.m.
 
-| 버튼 | 하는 일 |
-|---|---|
-| 일시 정지 / 다시 시작 | 공부를 잠깐 멈추거나 이어 갑니다. |
-| 정지 | 이번 교시 기록을 0으로 만듭니다. |
-| 지금 시작 | 쉬는 시간을 건너뛰고 바로 공부를 시작합니다. |
-| 쉬는 시간 10분 쓰기 | 건너뛰어 모아 둔 쉬는 시간을 공부 중에 꺼내 씁니다. |
-| 되돌림 | 마지막으로 누른 버튼을 취소합니다. |
+### Nap timer
 
-> **앱을 닫아도 시간은 흐릅니다.** 공부하지 않을 때는 일시 정지를 눌러 주세요.
+Tap the moon button and choose 1 to 180 minutes. Your study time pauses, the period bell stays quiet, and an alarm wakes you. The alarm has its own sound, and you can upload your own mp3.
 
-### 쉬는 시간 모아 쓰기
+Keep the app open while you nap. A phone that is muted or has its screen off may not ring, so set a normal alarm too if it really matters.
 
-쉬는 시간에 **지금 시작**을 누르면 남은 시간이 모입니다. 공부 시간에 **쉬는 시간 10분 쓰기**를 누르면 그만큼 쉬고, 끝나면 종이 울리며 공부로 돌아갑니다.
+![Nap timer with a sleeping cat and a countdown](icons/en-nap.png)
 
-- 여러 번 누르면 누른 횟수만큼 10분씩 늘어납니다. 모은 시간이 10분보다 적게 남았으면 남은 만큼 씁니다.
-- **이어서 공부**를 눌러 일찍 끝내면 남은 시간은 다시 모입니다.
-- 쉬는 동안은 공부 시간에 들어가지 않습니다. 모은 시간은 새벽 4시에 사라집니다.
-- 시각이 정해진 시간표에서는 교시가 끝나는 시각이 그대로이고, 누를 때 시작하는 시간표에서는 쉰 만큼 뒤로 밀립니다.
+## Your pet
 
-### 낮잠 타이머
+- Pet it, feed it and play with it during breaks to earn points. It grows from baby to adult.
+- Spend coins on beds, houses, toys, snacks, clothes and accessories.
+- You get 1 coin per minute studied and 50 coins for each day you show up, with a bonus every five days in a row.
 
-왼쪽 위의 **달 모양 버튼**이나 **설정 → 낮잠 타이머**를 누르면 언제든지 잠깐 잘 수 있습니다.
+## Themes
 
-- 1분부터 180분까지 정합니다. 자는 동안 공부 시간은 멈추고 종소리도 울리지 않습니다. 일어나면 이어서 셉니다.
-- 알람 소리는 종소리와 따로 고르며, 내 mp3 파일을 올릴 수도 있습니다. 끌 때까지 2분 동안 울립니다.
-- 자는 동안 앱을 열어 두세요. 휴대폰 화면이 꺼지거나 무음이면 울리지 않을 수 있습니다. 중요한 약속이 있으면 휴대폰의 알람도 함께 맞춰 주세요.
+Go to **Settings → Change theme**. There are ten color themes, you can mix your own, and three themes swap the room for a whole scene.
 
-### 기본 시간표
-
-| 교시 | 시간 | | 교시 | 시간 |
-|---|---|---|---|---|
-| 1교시 | 09:00 ~ 10:30 | | 5교시 | 18:10 ~ 19:40 |
-| 2교시 | 10:50 ~ 12:20 | | 6교시 | 20:00 ~ 21:30 |
-| 3교시 | 13:30 ~ 15:00 | | 7교시 | 21:40 ~ 23:10 |
-| 4교시 | 15:20 ~ 16:50 | | 8교시 | 23:20 ~ 00:40 |
-
-하루는 새벽 4시에 바뀝니다.
-
-### 나만의 시간표
-
-방의 **벽시계**를 누르면 공부 시간, 쉬는 시간, 교시 수, 점심과 저녁을 직접 정할 수 있습니다. 정해진 시각에 시작할 수도 있고, 버튼을 누를 때 시작할 수도 있습니다. 시간표를 바꿔도 그때까지 공부한 시간은 그대로 남습니다.
-
-## 펫 키우기
-
-- **공부 시간**에는 펫이 혼자 놉니다.
-- **쉬는 시간**에는 쓰다듬고, 간식을 주고, 장난감을 눌러 놀아 주세요. 점수가 쌓입니다.
-- 가게나 행성 공방에서 10코인을 쓸 때마다 1점이 더 쌓입니다.
-
-| 단계 | 아기 | 꼬마 | 청소년 | 어른 |
-|---|---|---|---|---|
-| 필요한 점수 | 0 | 150 | 500 | 1200 |
-
-점수는 줄어들지 않습니다.
-
-## 코인과 가게
-
-- 공부 1분에 **1코인**, 출석하면 하루 **50코인**을 받습니다.
-- 5일 연속 출석하면 100코인, 10일째는 200코인처럼 5일마다 보너스가 커집니다.
-- 왼쪽 위의 코인을 누르면 출석 도장을 볼 수 있습니다.
-
-| 누르는 곳 | 가게 |
-|---|---|
-| 밥그릇 | 간식 |
-| 방석 | 방석, 집, 장난감 |
-| 옷장 | 옷과 장신구 |
-
-방석과 집, 장난감은 여러 개 놓을 수 있습니다. 가구와 장난감은 끌어서 자리를 옮깁니다.
-
-## 방에 있는 것들
-
-- **달력:** 누르면 할 일 목록이 됩니다. 끝내지 못한 일은 다음 날로 넘어갑니다.
-- **창문:** 실제 시각에 맞춰 밝아지고 어두워집니다. 누르면 물이 차오르는 시계 화면이 됩니다.
-- **날씨:** 오른쪽 위에서 지역을 정하면 그곳의 기온과 날씨가 창밖에 나옵니다.
-
-## 테마
-
-**설정 → 테마 색 바꾸기**에서 고릅니다.
-
-- **색:** 추천 테마 10가지가 있고, 버튼 색과 벽지 색을 골라 내 테마를 만들 수도 있습니다.
-- **수정 동굴 탐험:** 공부할수록 수정이 자랍니다. 쉬는 시간에는 모닥불이 켜지고, **수정을 누르면 맑은 소리**가 납니다. 수정마다 음이 다릅니다.
-- **별빛 우주 여행:** 한 교시 동안 탐사선이 새로운 행성까지 날아갑니다. **행성 공방**에서 내 행성을 만들면 그 행성에서 출발합니다. 은하수와 별자리는 교시마다 무작위로 바뀝니다.
-- **구름 위 전투기:** 공부 시간에는 전투기가 활주로에 서 있고, 공부할수록 동료가 합류합니다. 쉬는 시간에는 네 대가 이륙해 크게 한 바퀴 돈 뒤, 조종석에서 직접 비행합니다.
-
-동굴, 우주, 하늘에서는 위쪽의 작은 창문을 누르면 펫 방으로 돌아옵니다.
-
-| 수정 동굴 탐험 | 별빛 우주 여행 | 구름 위 전투기 |
+| Crystal Cave | Starlight Voyage | Above the Clouds |
 |---|---|---|
-| ![수정 동굴 탐험](icons/guide-cave.png) | ![별빛 우주 여행](icons/guide-space.png) | ![구름 위 전투기](icons/guide-jet.png) |
+| ![Crystal cave with a campfire](icons/en-cave.png) | ![A spaceship travelling between planets](icons/en-space.png) | ![Fighter cockpit flying through a ring](icons/en-jet.png) |
 
-### 전투기 조종하기
+- **Crystal Cave:** crystals grow while you study. On breaks, tap them and they chime.
+- **Starlight Voyage:** each period is a flight to a new planet. Build your own planets in the **Planet lab** and drag them anywhere.
+- **Above the Clouds:** jets wait on the runway while you study. On breaks, you fly one yourself.
 
-쉬는 시간에 하늘에 뜬 고리를 통과하는 미니 게임입니다.
+### Flying
 
-| 조작 | 컴퓨터 | 휴대폰 |
+| | Computer | Phone |
 |---|---|---|
-| 방향 | W A S D 또는 화살표 키 | 화면을 누른 채 끌기 |
-| 한 바퀴 돌기 | R | **한 바퀴** 버튼 |
+| Steer | WASD or arrow keys | Drag |
+| Roll | R | **Roll** button |
 
-- 고리를 연속으로 통과할수록 점수가 커집니다. 별이 든 분홍 고리는 3배입니다.
-- **한 바퀴 돌면서 고리를 통과하면 추가 점수**를 받습니다.
-- 30초마다 한 단계씩 어려워집니다. 빨라지고 고리가 작아지며, 3단계부터 고리가 움직이고 5단계부터 옆바람이 붑니다. 10단계가 끝입니다.
-- 쉬는 시간이 끝나기 5초 전에 총점이 나오고, 전투기가 천천히 착륙합니다.
-- 점수는 코인으로 바뀌지 않습니다.
+Fly through the rings. Longer streaks score more, and passing a ring mid-roll gives a bonus. It gets harder every 30 seconds.
 
-기기 설정에서 "동작 줄이기"나 "애니메이션 효과 끄기"를 켜 두었으면 게임 대신 멈춘 그림이 나옵니다.
+![Planet lab with planet types, colors and prices](icons/en-planet.png)
 
-### 행성 공방
+## Studying with friends
 
-우주 테마에서 왼쪽 위의 **행성 만들기**나 내 행성을 누르면 열립니다. 고르는 것은 공짜이고, 만들 때 아직 없는 재료의 값만 냅니다. 한 번 산 재료는 계속 쓸 수 있습니다.
+- Add friends by ID or QR code and open a room for 2 to 6 people. You see each other's timers and rooms. There is no chat.
+- In your friends list, green means studying, light green means on a break or done for the day, yellow means away, and gray means not in yet today.
+- The daily and weekly rankings are optional. If you join, logged-in users can see your name, photo, ID, study time and room, plus your join date and daily study time unless you hide those.
 
-| 재료 | 값 |
-|---|---|
-| 행성 더하기 | 첫 행성은 무료, 두 번째부터 300·500·800·1200코인 |
-| 종류 (바위, 바다, 가스, 얼음, 용암, 사탕) | 0~200코인 |
-| 크기 | 0~300코인 |
-| 고리 | 0~220코인 |
-| 꾸미기 (달, 나무, 집, 발자국, 혜성 등) | 100~200코인 |
-| 기본색 | 0~30코인 |
-| 직접 고른 색 | 한 색에 80코인 |
-| 특별한 색 (벚꽃, 오로라, 은하수 등) | 200~400코인 |
+## Languages
 
-행성은 다섯 개까지 만들 수 있고, 그중 하나를 출발 행성으로 정합니다. 우주에서 내 행성을 **끌면 자리가 바뀌고**, 탐사선의 항로가 행성들을 지나도록 저절로 이어집니다. 처음에는 한 가지 색입니다. 두 번째 색 칸은 100코인, 세 번째 색 칸은 180코인이며, 넣는 색의 값은 따로 듭니다. 만든 행성은 룸과 랭킹 방 구경에서 다른 사람에게도 보입니다.
+English, Korean, French, Russian, Chinese, Japanese and German, under **Settings → Language**. New visitors start in English, and each device remembers its own choice. You can also link straight to a language by adding `?lang=ko` (or en, fr, ru, zh, ja, de) to the address. The translations haven't been checked by native speakers yet, so corrections are very welcome.
 
-## 친구와 함께 공부하기
+## Good to know
 
-1. 왼쪽 위의 사람 아이콘을 눌러 **프로필**을 엽니다.
-2. 친구의 아이디를 넣거나 QR 코드를 찍어 친구 요청을 보냅니다.
-3. **새 룸 만들기**에서 친구를 초대합니다. 한 룸에 2명부터 6명까지 들어갑니다.
+- **Forgot your password?** It can't be recovered. Email us if you want the account deleted.
+- **Deleting your account:** at the bottom of your profile page. Everything is erased and can't be restored.
+- **Looks outdated?** Refresh after about ten minutes, or press Ctrl+Shift+R (Cmd+Shift+R on a Mac).
+- **Privacy:** [privacy policy](https://emma2598.github.io/kettok-study/privacy.html#en)
 
-친구 목록에서는 친구의 상태가 색으로 보입니다. 1분마다 새로 고칩니다.
-
-| 색 | 뜻 |
-|---|---|
-| 초록 | 공부 중 |
-| 연한 초록 | 쉬는 시간이거나 오늘 공부를 마침 |
-| 노랑 | 자리 비움 (일시 정지했거나 앱을 닫음) |
-| 회색 | 오늘 아직 출석하지 않음 |
-
-휴대폰 화면을 끄고 공부하면 소식이 끊겨 몇 분 뒤 노란색으로 바뀔 수 있습니다.
-
-룸에서는 서로의 타이머와 방, 테마를 볼 수 있습니다. 채팅은 없고, 할 일은 친구에게 보이지 않습니다.
-
-## 랭킹
-
-왼쪽 위의 트로피를 누르면 하루와 주간 공부 시간 순위를 10위까지 볼 수 있습니다. 이름을 누르면 그 사람의 방을 구경합니다.
-
-- **랭킹 참여하기**를 누른 사람만 나오며, 언제든지 나갈 수 있습니다.
-- 순위는 **2027년 1월 2일부터** 공부한 시간으로 셉니다.
-- 이름을 누르면 방과 함께 **가입한 날, 총 공부 시간, 날짜별 공부 시간**이 나옵니다. 이 기록은 가입한 날부터 모두 셉니다. 내 기록은 랭킹 페이지의 **내 공부 기록**에서 숨길 수 있습니다.
-- 참여하면 로그인한 모든 사용자에게 이름, 사진, 아이디, 공부 시간, 방이 보입니다.
-- 하루 랭킹 **7일 연속 1위는 500코인**, 주간 랭킹 **4주 연속 1위는 3000코인**을 받습니다.
-- 상은 마지막 날이 지나고 하루쯤 뒤에 들어옵니다. 시간이 같으면 함께 1위입니다.
-- **비행 랭킹**은 전투기 게임의 한 주 최고 점수로 겨룹니다. 쉬는 시간 길이가 달라도 공평하도록 쉬는 시간마다 처음 10분의 점수만 올라갑니다. 따로 참여해야 점수가 보이며, 코인 상은 없습니다.
-
-## 종소리
-
-**설정 → 종소리**에서 소리와 크기를 고르거나 mp3 파일을 올릴 수 있습니다. "소리 없음"을 고르면 수정 소리도 나지 않습니다.
-
-## 자주 묻는 질문
-
-**종이 울리지 않습니다.**
-페이지를 새로 열면 화면을 한 번 눌러야 소리가 납니다. 앱이 열려 있어야 하고, 휴대폰 화면이 꺼져 있으면 울리지 않을 수 있습니다.
-
-**다른 기기에서도 이어서 쓸 수 있습니까?**
-같은 아이디로 로그인하면 펫과 코인, 공부 기록이 이어집니다. 직접 올린 mp3는 올린 기기에만 있습니다.
-
-**비밀번호를 잊었습니다.**
-찾을 수 없습니다. 계정을 지우고 싶으시면 아래 메일로 알려 주세요.
-
-**화면이 예전 모습입니다.**
-10분쯤 뒤 새로고침하세요. 컴퓨터에서는 Ctrl+Shift+R(Mac은 Cmd+Shift+R)을 누릅니다.
-
-**계정은 어떻게 지웁니까?**
-프로필 맨 아래의 **계정 삭제**를 누릅니다. 기록이 모두 지워지며 되돌릴 수 없습니다.
-
-## 문의
-
-고칠 점이나 아이디어는 **kettokstudyadmin@gmail.com**으로 보내 주세요. 최대한 반영하겠습니다.
-
-[개인정보 처리방침](https://emma2598.github.io/kettok-study/privacy.html) · [개발 안내](DEVELOPER.md)
+Ideas and bug reports: **kettokstudyadmin@gmail.com**
