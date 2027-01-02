@@ -144,7 +144,7 @@ export const cleanPlan = p => { const s = cleanSystem(p || BASE), sec0 = x => Nu
 
 // ── 랭킹 ── 한 주는 월요일에 시작한다. 어느 나라에서든 그날이 끝나고 늦은 기록까지 들어온 뒤(날짜 + 40시간) 순위가 굳는다
 export const WIN = { daily: { need: 7, coin: 500, span: 1, back: 16 }, weekly: { need: 4, coin: 3000, span: 7, back: 9 } }, HOUR = 3600000;
-export const SINCE = '2027-01-02';   // 랭킹과 공개 기록은 배포한 이날부터 센다
+export const SINCE = '2027-01-02';   // 랭킹은 배포한 이날부터 센다
 export const shiftDay = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 24 * HOUR).toISOString().slice(0, 10);
 export const weekOf = d => shiftDay(d, -((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7));
 export const isSettled = (kind, key, now = Date.now()) => now >= Date.parse(key + 'T00:00:00Z') + ((WIN[kind].span - 1) * 24 + 40) * HOUR;

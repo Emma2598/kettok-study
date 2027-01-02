@@ -904,7 +904,8 @@ const rankKeys = () => { const D = [...new Set([...Object.keys(st.bank), day])].
 const dateOf = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
 function recordOf() {   // 랭킹 프로필에 보일 내 공부 기록
   if (!st.open) return {};
-  const all = { ...st.bank, [day]: today().ok && v ? v.sum : 0 }, D = Object.keys(all).filter(d => /^\d{4}-\d\d-\d\d$/.test(d) && d >= SINCE && all[d] >= 60).sort(), at = joinedAt();
+  const at = joinedAt(), from = at ? dateOf(new Date(at - 4 * 3600000)) : '';   // 하루는 새벽 4시에 바뀐다
+  const all = { ...st.bank, [day]: today().ok && v ? v.sum : 0 }, D = Object.keys(all).filter(d => /^\d{4}-\d\d-\d\d$/.test(d) && d >= from && all[d] >= 60).sort();
   return { rec: { since: at ? dateOf(new Date(at)) : Object.keys(st.attend).sort()[0] || day, sec: 60 * D.reduce((s, d) => s + Math.floor(all[d] / 60), 0), days: Object.fromEntries(D.slice(-90).map(d => [d, Math.floor(all[d] / 60)])) } };
 }
 let sentRank = {}, boarded = '', boardT, rankKind = 'daily', rankRun = { daily: 0, weekly: 0 }, settling = false, rankAsk = 0;
@@ -998,8 +999,8 @@ async function openVisit(uid) {
   guest = { s, t, uid, sc: new Scene(box, false) }; $('visith').textContent = `${p?.name || '이름 없음'} · ${s.home.name || '공부방'}`;
   $('visitPet').textContent = s.pet ? `${BREEDS[s.pet.breed].name} ${s.pet.name} (${STAGES[s.pet.stage].name})` : '아직 펫이 없습니다';
   const R = s.home.rec, big = (a, b) => el('p', '', el('small', '', a), el('b', '', b)), ymd = d => `${+d.slice(0, 4)}년 ${+d.slice(5, 7)}월 ${+d.slice(8)}일`, D = R ? Object.keys(R.days).reverse() : [], top = Math.max(1, ...Object.values(R?.days || {}));
-  $('visitRec').replaceChildren(...(!R ? [el('p', 'fine', uid === C.uid ? '내 공부 기록은 숨겨져 있습니다. 랭킹 페이지 아래에서 보이게 할 수 있습니다.' : '공부 기록을 공개하지 않았습니다.')] : [el('div', 'sums', big('가입한 날', R.since ? ymd(R.since) : '알 수 없음'), big('총 공부 시간', spellTime(R.sec)), big('공부한 날', `${D.length}일`)), el('h2', '', '날짜별 공부 시간'),
-    D.length ? el('ol', 'log', ...D.map(d => { const bar = el('i'); bar.style.width = Math.max(2, R.days[d] / top * 100) + '%'; return el('li', '', el('span', '', `${+d.slice(5, 7)}월 ${+d.slice(8)}일 (${'일월화수목금토'[new Date(d + 'T00:00:00Z').getUTCDay()]})`), el('span', 'bar', bar), el('b', '', spellTime(R.days[d] * 60))); })) : el('p', 'fine', '아직 기록이 없습니다.'), el('p', 'fine', `2027년 1월 2일부터 공부한 기록입니다.${D.length >= 90 ? ' 최근 90일까지 보입니다.' : ''}`)]));
+  $('visitRec').replaceChildren(...(!R ? [el('p', 'fine', uid === C.uid ? '내 공부 기록은 숨겨져 있습니다. 랭킹 페이지 아래에서 보이게 할 수 있습니다.' : '공부 기록을 공개하지 않았습니다.')] : [el('div', 'sums', big('가입한 날', R.since ? ymd(R.since) : '알 수 없음'), big('총 공부 시간', spellTime(R.sec)), big('공부한 날', `${D.length}일${D.length >= 90 ? ' 이상' : ''}`)), el('h2', '', '날짜별 공부 시간'),
+    D.length ? el('ol', 'log', ...D.map(d => { const bar = el('i'); bar.style.width = Math.max(2, R.days[d] / top * 100) + '%'; return el('li', '', el('span', '', `${+d.slice(5, 7)}월 ${+d.slice(8)}일 (${'일월화수목금토'[new Date(d + 'T00:00:00Z').getUTCDay()]})`), el('span', 'bar', bar), el('b', '', spellTime(R.days[d] * 60))); })) : el('p', 'fine', '아직 기록이 없습니다.'), el('p', 'fine', `가입한 날부터 공부한 기록입니다.${D.length >= 90 ? ' 날짜별 기록은 최근 90일까지 보입니다.' : ''}`)]));
   location.hash = 'visit';
 }
 function visit() {
