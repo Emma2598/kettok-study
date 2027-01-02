@@ -732,6 +732,15 @@ export const words = {
   "공부 {t}, 쉬는 시간 {t}, {n}교시, {n} 시작, {t}": "Lernen $1, Pausen $2, $3 Einheiten, Beginn $4, $5",
   "공부 {t}, 쉬는 시간 {t}, {n}교시, 누를 때 시작, {t}": "Lernen $1, Pausen $2, $3 Einheiten, Start per Knopf, $4",
   "7일 연속 하루 랭킹 1위 상으로 {n}코인을 받았습니다! 4주 연속 주간 랭킹 1위 상으로 {n}코인을 받았습니다!": "$1 Münzen für 7 Tage und $2 für 4 Wochen in Folge auf Platz 1!",
+  "게임 그만하기": "Spiel beenden",
+  "계속하기": "Fortsetzen",
+  "쉬는 시간은 계속 흐릅니다.": "Die Pausenzeit läuft weiter.",
+  "쉬는 시간은 그대로 이어집니다.": "Deine Pause geht normal weiter.",
+  "전투기 조종하기": "Jet fliegen",
+  "게임을 마쳤습니다": "Spiel beendet",
+  "기다리고 있습니다": "Wartet auf dich",
+  "준비되면 계속하기를 눌러 주세요.": "Tippe auf „Fortsetzen“, wenn du bereit bist.",
+  "지금까지 {n}점": "Bisher $1 Pkt.",
 };
 export const blocks = {
   "up": "<b>ID</b>: für Anmeldung, Freunde und Räume. <b>Später nicht änderbar.</b> 4–20 Kleinbuchstaben, Ziffern oder Unterstriche. <b>Anzeigename</b>: für andere sichtbar, jederzeit änderbar. Passwort: mindestens 8 Zeichen. Wir erfassen keine E-Mail, ein vergessenes Passwort ist daher verloren.",

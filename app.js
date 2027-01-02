@@ -163,24 +163,35 @@ function dress() {
 // ── 전투기 조종 ── 쉬는 시간의 미니 게임. 점수는 코인이 되지 않는다
 {
   const W = scene.world, c = scene.q('.world'), keys = new Set(), DIR = { KeyW: [0, -1], ArrowUp: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyS: [0, 1], ArrowDown: [0, 1], KeyD: [1, 0], ArrowRight: [1, 0] };
-  let grip = null, tipT, endT, run = null;
-  const top = () => Math.max(0, ...Object.values(st.flight)), num = n => n.toLocaleString('ko-KR'), flying = () => W.mode === 'cockpit' && !$('clock').inert && !document.querySelector('dialog[open]');
+  let grip = null, tipT, endT;
+  const top = () => Math.max(0, ...Object.values(st.flight)), num = n => n.toLocaleString('ko-KR'), busy = () => $('clock').inert || !!document.querySelector('dialog[open]') || !$('tour').hidden || document.documentElement.classList.contains('hi'), flying = () => W.mode === 'cockpit' && !busy() && !W.fl?.held;
+  W.hold = busy;
   const tip = (t, ms = 2600) => { $('fTip').textContent = t; clearTimeout(tipT); if (ms) tipT = setTimeout(() => { $('fTip').textContent = ''; }, ms); };
   const info = () => { const s = W.fl; $('fScore').textContent = num(s?.score || 0); $('fInfo').textContent = `Lv ${s?.lv || 1}${s?.combo > 1 ? ` · ${s.combo}연속` : ''} · 최고 ${num(Math.max(top(), s?.ranked || 0))}`; };
   const keep = s => { if (!s?.ranked) return false; const k = weekOf(day), best = top(), new_ = s.ranked > (st.flight[k] || 0); if (new_) { st.flight[k] = s.ranked; save(); sendRanks(); } return s.ranked > best; };
-  W.onMode = (m, was) => {
-    const on = m === 'cockpit'; $('clock').classList.toggle('cockpit', on); $('clock').classList.toggle('landing', m === 'land'); $('flight').hidden = $('fRoll').hidden = !on; keys.clear(); grip = null; c.style.cursor = '';
-    if (on) { run = null; info(); tip(matchMedia('(pointer:coarse)').matches ? '화면을 끌어서 조종해 고리를 통과하세요.' : 'WASD나 화살표 키로 조종해 고리를 통과하세요. R은 한 바퀴입니다.', 9000); }
-    if (was === 'cockpit') { const s = W.fl, best = keep(s); if (m === 'land' && s?.score) { run = s;
-      $('fEnd').replaceChildren(el('p', '', '착륙합니다'), el('strong', '', num(s.score) + '점'), el('p', '', `고리 ${s.hits}개 · 최고 ${s.best}연속 · 한 바퀴 통과 ${s.loops}번 · Lv ${s.lv}`), ...(s.ranked < s.score ? [el('p', '', `기록은 처음 10분 점수 ${num(s.ranked)}점`)] : []), ...(best ? [el('b', '', '새 최고 기록!')] : []));
-      $('fEnd').hidden = false; clearTimeout(endT); endT = setTimeout(() => { $('fEnd').hidden = true; }, 7500); } }
-    if (m !== 'land') $('fEnd').hidden = true;
+  const ending = (title, s, best, ms) => {
+    $('fEnd').replaceChildren(el('p', '', title), el('strong', '', num(s.score) + '점'), el('p', '', `고리 ${s.hits}개 · 최고 ${s.best}연속 · 한 바퀴 통과 ${s.loops}번 · Lv ${s.lv}`), ...(s.ranked < s.score ? [el('p', '', `기록은 처음 10분 점수 ${num(s.ranked)}점`)] : []), ...(best ? [el('b', '', '새 최고 기록!')] : []));
+    $('fEnd').hidden = false; clearTimeout(endT); endT = setTimeout(() => { $('fEnd').hidden = true; }, ms);
   };
+  const resting = () => { $('fPlay').hidden = !(W.mode === 'fly' && W.off && v?.kind === 'rest'); };   // 게임을 그만둔 쉬는 시간에는 다시 할 수 있다
+  W.onMode = (m, was) => {
+    const on = m === 'cockpit'; $('clock').classList.toggle('cockpit', on); $('clock').classList.toggle('landing', m === 'land'); $('flight').hidden = $('fBtns').hidden = !on; $('fPause').hidden = true; keys.clear(); grip = null; c.style.cursor = ''; $('fEnd').hidden = true; resting();
+    if (on) { info(); tip(matchMedia('(pointer:coarse)').matches ? '화면을 끌어서 조종해 고리를 통과하세요.' : 'WASD나 화살표 키로 조종해 고리를 통과하세요. R은 한 바퀴입니다.', 9000); }
+    if (was === 'cockpit') { const s = W.fl, best = keep(s); if (s?.score && m === 'land') ending('착륙합니다', s, best, 7500); else if (s?.score && m === 'fly') ending('게임을 마쳤습니다', s, best, 6000); }
+  };
+  W.onPause = (on, why) => {
+    keys.clear(); grip = null; $('fPause').hidden = !on; $('fBtns').hidden = on; if (!on) { info(); return; }
+    $('fPauseT').textContent = why === 'away' ? '기다리고 있습니다' : '일시 정지'; $('fPauseP').textContent = why === 'away' ? '준비되면 계속하기를 눌러 주세요.' : `지금까지 ${num(W.fl?.score || 0)}점`; if (!busy()) $('fGo').focus({ preventScroll: true });
+  };
+  W.onCount = n => { if (!busy()) bell.ting(n ? 4 : 9); };
+  const hold = on => W.pause(on), quit = () => { W.quit(); toast('쉬는 시간은 그대로 이어집니다.'); };
+  $('fHold').addEventListener('click', () => hold(true)); $('fGo').addEventListener('click', () => hold(false)); $('fQuit').addEventListener('click', quit); $('fQuit2').addEventListener('click', quit); $('fPlay').addEventListener('click', () => W.play());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) W.pause(true, 'away'); });
   W.onRing = (n, s, spin) => { info(); if (!n) return tip('고리를 놓쳤습니다. 연속 기록이 끊겼습니다.'); bell.ting(Math.min(11, s.combo - 1)); if (spin) tip(`한 바퀴 돌며 통과! +${n}점`); };
   W.onLevel = lv => { info(); tip(`Lv ${lv}! ${{ 3: '고리가 움직이기 시작합니다.', 5: '옆바람이 붑니다.', 10: '가장 어려운 단계입니다.' }[lv] || '더 빨라지고 고리가 작아집니다.'}`, 3200); };
   const aim = () => { let x = 0, y = 0; for (const k of keys) { x += DIR[k][0]; y += DIR[k][1]; } W.steer(Math.sign(x), Math.sign(y)); }, roll = () => { if (!W.rollOver() && W.fl?.cool > 0) tip('잠시 뒤에 다시 돌 수 있습니다.', 1200); };
   // 한글 입력 상태에서도 되도록 글자가 아니라 키의 자리(code)로 읽는다
-  addEventListener('keydown', e => { if (!flying() || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,textarea')) return; if (e.code === 'KeyR') { e.preventDefault(); if (!e.repeat) roll(); } else if (DIR[e.code]) { e.preventDefault(); keys.add(e.code); aim(); } });
+  addEventListener('keydown', e => { if (e.code === 'KeyP' && W.mode === 'cockpit' && !busy() && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('input,textarea')) { e.preventDefault(); hold(!W.fl?.held); return; } if (!flying() || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,textarea')) return; if (e.code === 'KeyR') { e.preventDefault(); if (!e.repeat) roll(); } else if (DIR[e.code]) { e.preventDefault(); keys.add(e.code); aim(); } });
   addEventListener('keyup', e => { if (keys.delete(e.code) && flying()) aim(); });
   addEventListener('blur', () => { if (keys.size) { keys.clear(); aim(); } });
   $('fRoll').addEventListener('click', roll);
@@ -234,7 +245,7 @@ function tick() {
   $('purse').setAttribute('aria-label', c + '코인, 출석과 코인 보기');
   $('gauge').setAttribute('y', 11 - Math.round(10 * (earned() % PER_COIN) / PER_COIN));
   paint(); checkIn(); beat(); petBar(); tray(); shop(); showAdopt(); bells();
-  scene.tick(v, n.t, petView()); $('toNap').hidden = !st.pet; $('toPlanet').hidden = st.look.world !== 'space'; $('toPlanet').textContent = st.planets.length ? '행성 공방' : '행성 만들기'; planet();
+  scene.tick(v, n.t, petView()); $('fPlay').hidden = !(scene.world.mode === 'fly' && scene.world.off && v.kind === 'rest'); $('toNap').hidden = !st.pet; $('toPlanet').hidden = st.look.world !== 'space'; $('toPlanet').textContent = st.planets.length ? '행성 공방' : '행성 만들기'; planet();
   out.level = v.level; scene.q('.sign').textContent = homeOf(st).name; scene.q('.sign').hidden = !st.pet;
   sunlight(); wall(n);
   if (!$('room').hidden) tiles();

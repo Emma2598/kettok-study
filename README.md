@@ -65,8 +65,11 @@ Go to **Settings → Change theme**. There are ten color themes, you can mix you
 |---|---|---|
 | Steer | WASD or arrow keys | Drag |
 | Roll | R | **Roll** button |
+| Pause | P | **Pause** button |
 
 Fly through the rings. Longer streaks score more, and passing a ring mid-roll gives a bonus. It gets harder every 30 seconds.
+
+When a break begins you're already in the cockpit: a radar sweep counts 3, 2, 1 and off you go. **Quit game** only ends the game, not your break. You can watch the squadron fly and press **Fly the jet** to start again from zero. The game also pauses itself if you don't steer for 12 seconds.
 
 ![Planet lab with planet types, colors and prices](icons/en-planet.png)
 

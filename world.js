@@ -60,15 +60,16 @@ const SKIES = [
 const TRIM = ['#ff7f8e', '#ffc45e', '#5fd6cb', '#b69aff'];   // 편대마다 다른 줄무늬
 
 const LAND = 8.8;   // 착륙해서 멈추기까지 걸리는 초
+const COUNT = 3.5, AWAY = 12;   // 시작하기 전에 세는 초, 이만큼 조종하지 않으면 멈춘다
 const CALM = matchMedia('(prefers-reduced-motion:reduce)');
 
 export class World {
   constructor(c) { this.c = c; this.g = c.getContext('2d'); this.t = 0; this.id = ''; document.addEventListener('visibilitychange', () => this.run()); }
   set(id, v, { planets = [], left = Infinity, day = '' } = {}) {   // left: 쉬는 시간이 끝나기까지 남은 초
-    const was = this.id, mode = this.mode; if (was !== id) { this.W = 0; this.bg = null; } this.id = id; this.v = v; this.owns = planets;
-    // 전투기: 공부 시간 park(활주로), 쉬는 시간 intro(대형 이륙) → cockpit(조종) → 끝나기 5초 전 land(착륙), 모두 끝나면 fly(대형 비행)
-    const fly = this.mine && !this.still && !CALM.matches, down = mode === 'land' && this.t - this.m0 < LAND;
-    if (id !== 'jet') this.mode = ''; else if (down && v.kind !== 'end' && (v.kind === 'class' || left <= 5 || this.t - this.m0 > 4)) ; else if (fly && (v.kind === 'class' ? mode === 'cockpit' : v.kind === 'rest' && left <= 5 && (mode === 'cockpit' || mode === 'intro'))) { this.mode = 'land'; this.m0 = this.t; } else if (v.kind === 'class') this.mode = 'park'; else if (v.kind === 'end' || !this.mine || this.still || CALM.matches) this.mode = 'fly'; else if (mode !== 'cockpit' && mode !== 'intro') { this.mode = mode === 'park' || mode === 'land' ? 'intro' : 'cockpit'; this.m0 = this.t; this.fl = null; }
+    const was = this.id, mode = this.mode, rested = this.v?.kind === 'rest'; if (was !== id) { this.W = 0; this.bg = null; } if (was !== id || v.kind !== 'rest') this.off = CALM.matches; this.id = id; this.v = v; this.owns = planets;
+    // 전투기: 공부 시간 park(활주로), 쉬는 시간 cockpit(바로 조종) → 끝나기 5초 전 land(착륙). 게임을 그만두었거나(off) 모두 끝나면 fly(대형 비행)
+    const mine = this.mine && !this.still, down = mode === 'land' && this.t - this.m0 < LAND, up = mode === 'cockpit' || (mode === 'fly' && rested && !CALM.matches);
+    if (id !== 'jet') this.mode = ''; else if (down && v.kind !== 'end' && (v.kind === 'class' || left <= 5 || this.t - this.m0 > 4)) ; else if (mine && up && (v.kind === 'class' || (v.kind === 'rest' && left <= 5))) { this.mode = 'land'; this.m0 = this.t; } else if (v.kind === 'class') this.mode = 'park'; else if (v.kind === 'end' || !mine || this.off) this.mode = 'fly'; else if (mode !== 'cockpit') { this.mode = 'cockpit'; this.fl = null; }
     if (mode !== this.mode) { if (mode && !(mode === 'land' && this.mode === 'park')) this.wipe = 1; this.onMode?.(this.mode, mode); this.run(); } if (!id) return this.run();
     const sky = id === 'space' ? day + (v.kind === 'class' ? v.i : v.kind === 'end' ? 'e' : 'r' + v.next) : id === 'jet' ? v.kind === 'class' ? v.i : v.kind === 'end' ? 9 : Math.max(0, v.next - 1) : 0, turn = sky !== this.sky; this.sky = sky;
     if (this.fit() || was !== id || turn) this.bake();
@@ -79,11 +80,16 @@ export class World {
     const px = this.px || Math.max(1.5, Math.round(Math.sqrt(a * b) / (this.id === 'jet' ? 148 : 107)) / 2), W = Math.round(a / px), H = Math.round(b / px); if (this.W === W && this.H === H) return false;
     this.c.width = this.W = W; this.c.height = this.H = H; return true;
   }
+  // 쉬는 시간은 그대로 두고 게임만 그만하거나 다시 한다
+  quit() { if (this.mode !== 'cockpit') return; this.off = true; this.mode = 'fly'; this.wipe = 1; this.onMode?.('fly', 'cockpit'); this.run(); }
+  play() { if (this.id !== 'jet' || this.v?.kind !== 'rest' || this.mode === 'cockpit') return; this.off = false; const m = this.mode; this.mode = 'cockpit'; this.fl = null; this.wipe = 1; this.onMode?.('cockpit', m); this.run(); }
+  // why: 'you' 직접 멈춤, 'away' 한동안 조종하지 않거나 다른 화면을 봄. 이어 할 때는 다시 3, 2, 1을 센다
+  pause(on, why = 'you') { const s = this.fl; if (this.mode !== 'cockpit' || !s || !!s.held === on || (on && s.count > 0 && why === 'away')) return; if (on) s.held = why; else if (s.held === 'away' && !s.score) this.fl = null; else { s.held = ''; s.count = COUNT; s.last = s.now; s.tx = s.ty = 0; } this.onPause?.(on, why); }
   run() {
     clearInterval(this.timer); this.timer = 0; if (!this.id || document.hidden) return;
-    this.draw(0); if (this.still || CALM.matches) return;
+    this.draw(0); if (this.still || (CALM.matches && !['cockpit', 'land'].includes(this.mode))) return;
     let last = performance.now();
-    this.timer = setInterval(() => { if (!this.c.isConnected) return clearInterval(this.timer); const n = performance.now(); if (this.mode === 'cockpit' && this.c.closest('[inert]')) { last = n; return; } this.draw(Math.min(.3, (n - last) / 1000)); last = n; }, { cockpit: 33, intro: 50, fly: 50, land: 40 }[this.mode] || 130);
+    this.timer = setInterval(() => { if (!this.c.isConnected) return clearInterval(this.timer); const n = performance.now(); if (this.mode === 'cockpit' && this.hold?.()) { last = n; this.pause(true, 'away'); return; } this.draw(Math.min(.3, (n - last) / 1000)); last = n; }, { cockpit: 33, fly: 50, land: 40 }[this.mode] || 130);
   }
   bake() { if (!this.W) return; this.bg = canvas(this.W, this.H); this.r = seeded({ cave: 11, space: 23, jet: 37 }[this.id]); this.planet = null; this.gemKey = null; this[this.id + 'Bake'](this.bg.getContext('2d')); this.draw(0); }
   draw(dt) { if (!this.bg || !this.c.clientWidth) return; this.t += dt; this.g.globalAlpha = 1; this.g.drawImage(this.bg, 0, 0); this[this.id](this.g, this.t, this.v, dt); this.g.globalAlpha = 1; }
@@ -255,11 +261,10 @@ export class World {
   }
   jet(g, t, v, dt) {
     const { W, H } = this, drift = k => { for (const c of this.clouds) { if (c.v !== k) continue; const w = W + c.c.width; g.globalAlpha = c.o; g.drawImage(c.c, Math.round(((c.x * w - t * c.v * (this.mode === 'park' ? .3 : 1.6)) % w + w) % w - c.c.width), Math.round(c.y)); } g.globalAlpha = 1; };
-    if (this.mode === 'intro' && (t - this.m0) * 1.45 > 12.6) { this.mode = 'cockpit'; this.wipe = 1; this.onMode?.('cockpit', 'intro'); this.run(); return; }
     if (this.mode === 'cockpit') this.cockpit(g, t, dt || 0);
     else if (this.mode === 'park') { drift(1.3); this.parked(g, t, v); }
     else if (this.mode === 'land') this.landing(g, t, v, t - this.m0, drift);
-    else { drift(1.3); drift(3.2); this.sortie(g, t, this.mode === 'intro' ? (t - this.m0) * 1.45 : this.still ? 2.7 : (t * 1.15 + 2) % 15); }
+    else { drift(1.3); drift(3.2); this.sortie(g, t, this.still || CALM.matches ? 2.7 : (t * 1.15 + 2) % 15); }
     if (this.wipe > 0) { g.globalAlpha = clamp(this.wipe); box(g, this.S[2][0], 0, 0, W, H); g.globalAlpha = 1; this.wipe -= (dt || 0) * 1.6; }
   }
   // 쉬는 시간이 끝나기 5초 전: 동료들은 위로 지나가고 내 전투기는 천천히 내려앉아 공부할 때 서 있는 자리에서 멈춘다
@@ -327,18 +332,30 @@ export class World {
     const hw = Math.round((wide ? H * .25 : W * .3)), hy = Math.round(H * (wide ? .17 : .24)), hb = Math.round(top - H * .012); this.hud = [W / 2, H * (wide ? .42 : .43), hw, hy, hb]; a.globalAlpha = this.sky > 3 ? .07 : .2; box(a, this.sky > 3 ? '#a8ffd8' : '#eafff5', W / 2 - hw, hy, hw * 2, hb - hy); a.globalAlpha = .4; for (const X of [W / 2 - hw, W / 2 + hw]) box(a, '#cfeee2', X, hy + 3, 1, hb - hy - 3); box(a, '#cfeee2', W / 2 - hw + 3, hy, hw * 2 - 5, 1); a.globalAlpha = 1; pl(G2, [W / 2 - hw - 2 * u, hb + 4], [W / 2 - hw - 1, hb - 22 * u], [W / 2 - hw + 1, hb - 22 * u], [W / 2 - hw + 4 * u, hb + 4]);
     if (wide) { pl('#0c0f15', [0, H], [0, H * .8], [W * .055, H * .83], [W * .085, H]); }
   }
-  steer(x, y) { if (!this.fl) return; Object.assign(this.fl, { tx: clamp(x, -1, 1), ty: clamp(y, -1, 1), idle: false }); }
-  rollOver() { const s = this.fl; if (this.mode !== 'cockpit' || !s || s.roll >= 0 || s.cool > 0) return false; s.roll = 0; s.dir = s.ax < 0 ? -1 : 1; s.idle = false; return true; }
+  // 시작하기 전: 레이더 바늘이 1초에 한 바퀴 돌며 3, 2, 1을 센다
+  radar(g, cx, cy, R, s) {
+    const go = s.count <= 0, n = Math.min(3, Math.ceil(s.count)), part = s.count > 3 ? 0 : 1 - (s.count - Math.floor(s.count)) % 1, turn = part * 6.2832, fade = go ? clamp(s.go / .5) : s.count > 3 ? clamp((COUNT - s.count) / .3) : 1; cx = Math.round(cx); cy = Math.round(cy);
+    g.globalAlpha = .86 * fade; disc(g, '#04140e', cx, cy, R); g.globalAlpha = fade;
+    if (!go && s.count <= 3) for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) { const d = Math.hypot(x, y); if (d > R - 2 || d < 2) continue; const back = ((turn - Math.atan2(x, -y)) % 6.2832 + 6.2832) % 6.2832; if (back < 1.5) { const k = 1 - back / 1.5; if (k > .93 || k * .75 > BAYER[(y & 3) * 4 + (x & 3)] / 16) { box(g, k > .93 ? '#b6ffd9' : k > .5 ? '#2f9a68' : '#1b5f42', cx + x, cy + y); } } }
+    const C = '#3fae7c'; for (const k of [1, .66, .33]) for (let i = 0, m = Math.round(R * k * 6.3); i < m; i++) { if (k < 1 && i % 3 === 2) continue; const b = i / m * 6.2832; box(g, k === 1 ? '#8dffc4' : C, cx + Math.cos(b) * R * k, cy + Math.sin(b) * R * k); }
+    for (let d = -R; d <= R; d += 2) { box(g, C, cx + d, cy); box(g, C, cx, cy + d); } for (let i = 0; i < 36; i++) { const b = i / 36 * 6.2832, l = i % 3 ? 2 : 5; for (let j = 1; j <= l; j++) box(g, '#8dffc4', cx + Math.cos(b) * (R - j), cy + Math.sin(b) * (R - j)); }
+    for (const [a, d, c] of [[.9, .74, '#ffd75e'], [2.5, .5, '#8dffc4'], [4.3, .82, '#8dffc4'], [5.4, .46, '#ff8fb8']]) { const back = ((turn - a) % 6.2832 + 6.2832) % 6.2832, on = s.count > 3 ? 0 : 1 - back / 6.2832; if (on > .25) { g.globalAlpha = on * fade; box(g, c, cx + Math.sin(a) * R * d - 1, cy - Math.cos(a) * R * d - 1, 3, 3); g.globalAlpha = fade; } }   // 바늘이 지나가면 켜졌다가 흐려지는 점
+    const word = go ? 'GO' : String(n), z = Math.max(3, Math.round(R * (go ? .17 : .185) * (1 + (go ? 0 : .22 * Math.max(0, 1 - part * 5))))), x0 = cx - Math.round((word.length * 4 - 1) * z / 2), y0 = cy - Math.round(2.5 * z); for (const [c, e] of [['#04140e', Math.max(1, Math.round(z * .35))], [go ? '#ffe08a' : '#f2fff8', 0]]) [...word].forEach((ch, i) => [...FONT[ch]].forEach((v, j) => { for (let k = 0; k < 3; k++) if (v >> 2 - k & 1) box(g, c, x0 + (i * 4 + k) * z - e, y0 + j * z - e, z + e * 2, z + e * 2); })); g.globalAlpha = 1;
+  }
+  steer(x, y) { if (!this.fl) return; Object.assign(this.fl, { tx: clamp(x, -1, 1), ty: clamp(y, -1, 1) }); }
+  rollOver() { const s = this.fl; if (this.mode !== 'cockpit' || !s || s.roll >= 0 || s.cool > 0 || s.held || s.count > 0) return false; s.last = s.now; s.roll = 0; s.dir = s.ax < 0 ? -1 : 1; return true; }
   cockpit(g, t, dt) {
     const { W, H, D, q } = this, wide = W > H, r = Math.random, f = Math.min(H, W * 1.25) * .95;
-    const s = this.fl ??= { x: 0, y: 0, ax: 0, ay: 0, tx: 0, ty: 0, roll: -1, dir: 1, idle: true, score: 0, ranked: 0, combo: 0, best: 0, hits: 0, loops: 0, time: 0, lv: 1, cool: 0, wind: 0, rings: [], lx: 0, ly: 0, fx: [], puffs: Array.from({ length: 34 }, (_, i) => ({ x: (r() - .5) * 520, y: i < 27 ? 50 : -26 - r() * 46, z: 20 + r() * 420, k: .7 + r() * .9 })) };
-    dt = Math.min(dt, .1); if (!s.idle) s.time += dt; s.cool = Math.max(0, s.cool - dt);
+    const s = this.fl ??= { x: 0, y: 0, ax: 0, ay: 0, tx: 0, ty: 0, roll: -1, dir: 1, idle: true, count: COUNT, now: 0, last: 0, held: '', score: 0, ranked: 0, combo: 0, best: 0, hits: 0, loops: 0, time: 0, lv: 1, cool: 0, wind: 0, rings: [], lx: 0, ly: 0, fx: [], puffs: Array.from({ length: 34 }, (_, i) => ({ x: (r() - .5) * 520, y: i < 27 ? 50 : -26 - r() * 46, z: 20 + r() * 420, k: .7 + r() * .9 })) };
+    dt = s.held ? 0 : Math.min(dt, .1); t = s.now += dt; if (s.tx || s.ty) s.last = t; else if (!s.held && s.count <= 0 && t - s.last > AWAY) this.pause(true, 'away');
+    if (s.count > 0 && dt) { const n = Math.ceil(s.count); s.count -= dt; if (Math.ceil(s.count) !== n || s.beep == null) { s.beep = Math.ceil(s.count); if (s.beep < 4) this.onCount?.(s.beep); } if (s.count <= 0) { s.last = t; s.go = .7; s.beep = null; } } s.idle = s.count > 0; if (s.go > 0) s.go -= dt;
+    if (!s.idle) s.time += dt; s.cool = Math.max(0, s.cool - dt);
     // 30초마다 한 단계씩, 10단계까지: 점점 빨라지고 고리가 작아진다. 3단계부터 고리가 움직이고 5단계부터 옆바람이 분다
     const lv = Math.min(10, 1 + Math.floor(s.time / 30)); if (lv !== s.lv) { s.lv = lv; this.onLevel?.(lv); } s.wind = lv > 4 ? Math.sin(t * .55) * (lv - 3) * 3.4 : 0;
-    const speed = 92 + (lv - 1) * 9 + Math.min(24, s.combo * 2), aim = s.rings.find(o => o.z > 6 && !o.hit); if (s.idle && aim) { s.tx = clamp((aim.x - s.x) / 16, -1, 1); s.ty = clamp((aim.y - s.y) / 13, -1, 1); }
+    const speed = 92 + (lv - 1) * 9 + Math.min(24, s.combo * 2), aim = s.rings.find(o => o.z > 6 && !o.hit);
     s.ax += (s.tx - s.ax) * Math.min(1, dt * 5); s.ay += (s.ty - s.ay) * Math.min(1, dt * 5); s.x = clamp(s.x + (s.ax * 50 + s.wind) * dt, -80, 80); s.y = clamp(s.y + s.ay * 38 * dt, -38, 30); if (s.roll >= 0) { s.roll += dt / 1.15; if (s.roll >= 1) { s.roll = -1; s.cool = 2; } }
     const far = s.rings.at(-1)?.z ?? 120; if (far < 290) { s.lx = clamp(s.lx + (r() - .5) * (48 + lv * 3), -60, 60); s.ly = clamp(s.ly + (r() - .5) * (28 + lv * 2), -26, 18); s.rings.push({ x: s.lx, y: s.ly, bx: s.lx, z: far + speed * (1.1 - lv * .03), star: r() < .22, r: 10.5 - (lv - 1) * .4, sway: lv > 2 ? Math.min(13, (lv - 1) * 1.8) : 0, p: r() * 6.3 }); }
-    for (const o of s.rings) { o.z -= speed * dt; if (o.sway) o.x = o.bx + Math.sin(t * 1.5 + o.p) * o.sway; if (!o.hit && !o.gone && o.z < 5) { if (Math.hypot(o.x - s.x, o.y - s.y) < o.r + 2) { o.hit = true; if (!s.idle) { s.combo++; s.best = Math.max(s.best, s.combo); s.hits++; const n = (8 + 2 * lv) * Math.min(5, 1 + Math.floor(s.combo / 3)) * (o.star ? 3 : 1), spin = s.roll >= 0 ? 30 + 10 * Math.min(5, s.combo) : 0; if (spin) s.loops++; s.score += n + spin; if (s.time <= 600) s.ranked = s.score; s.fx.push({ t: 0, star: o.star || spin }); this.onRing?.(n + spin, s, spin); } else s.fx.push({ t: 0 }); } else { o.gone = true; if (!s.idle && s.combo) { s.combo = 0; this.onRing?.(0, s); } } } } s.rings = s.rings.filter(o => o.z > 2);
+    for (const o of s.rings) { if (!s.idle) o.z -= speed * dt; if (o.sway) o.x = o.bx + Math.sin(t * 1.5 + o.p) * o.sway; if (!o.hit && !o.gone && o.z < 5) { if (Math.hypot(o.x - s.x, o.y - s.y) < o.r + 2) { o.hit = true; if (!s.idle) { s.combo++; s.best = Math.max(s.best, s.combo); s.hits++; const n = (8 + 2 * lv) * Math.min(5, 1 + Math.floor(s.combo / 3)) * (o.star ? 3 : 1), spin = s.roll >= 0 ? 30 + 10 * Math.min(5, s.combo) : 0; if (spin) s.loops++; s.score += n + spin; if (s.time <= 600) s.ranked = s.score; s.fx.push({ t: 0, star: o.star || spin }); this.onRing?.(n + spin, s, spin); } else s.fx.push({ t: 0 }); } else { o.gone = true; if (!s.idle && s.combo) { s.combo = 0; this.onRing?.(0, s); } } } } s.rings = s.rings.filter(o => o.z > 2);
     for (const p of s.puffs) { p.z -= speed * dt; if (p.z < 9) { p.z += 420; p.x = s.x + (r() - .5) * 520; } }
     const turn = s.roll < 0 ? 0 : s.dir * 6.2832 * (s.roll < .5 ? 2 * s.roll ** 2 : 1 - (2 - 2 * s.roll) ** 2 / 2), a = -s.ax * .48 - turn, cx = W / 2, cy = H * (wide ? .4 : .42) - s.ay * H * .09 - s.y / 38 * H * .05, shake = s.combo > 8 ? Math.sin(t * 40) * .5 : 0;
     g.imageSmoothingEnabled = false; g.save(); g.translate(Math.round(cx), Math.round(cy + shake)); g.rotate(a); g.drawImage(this.back, Math.round(-D / 2 - s.x * .22), Math.round(-D / 2));
@@ -368,6 +385,7 @@ export class World {
     const [[ax, ay, aw, ah], [bx, by, bw, bh]] = this.mfd; for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) { const X = x - aw / 2, Y = y - ah / 2, d = -X * sa + Y * ca + s.ay * ah * .16, e = X * ca + Y * sa; box(g, Math.abs(d) < .8 ? '#ffffff' : Math.abs(Math.abs(d) - ah * .22) < .5 && Math.abs(e) < aw * .14 ? '#e8eefb' : d < 0 ? '#3c8fd6' : '#9a6237', ax + x, ay + y); } box(g, '#ffd75e', ax + aw / 2 - aw * .24, ay + ah / 2, aw * .16, 2); box(g, '#ffd75e', ax + aw / 2 + aw * .08, ay + ah / 2, aw * .16, 2); box(g, '#ffd75e', ax + aw / 2, ay + ah / 2, 2, 2); text(g, '#eaf2ff', 'ADI', ax + 2, ay + 2);
     const ox = bx + bw / 2, oy = by + bh - 4, sweep = Math.sin(t * 1.7) * .95; for (const k of [.35, .66, .97]) for (let i = 0; i <= 26; i++) { const b = -1.05 + i / 26 * 2.1, x = ox + Math.sin(b) * bh * k * .9, y = oy - Math.cos(b) * bh * k * .9; if (x > bx && x < bx + bw && y > by) box(g, '#1e5c42', x, y); } for (let d = 3; d < bh * .88; d++) { const x = ox + Math.sin(sweep) * d, y = oy - Math.cos(sweep) * d; if (x > bx && x < bx + bw - 1) box(g, '#4fe39a', x, y); }
     for (const o of s.rings) { if (o.hit || o.z > 330) continue; const d = o.z / 330 * bh * .86, x = ox + clamp((o.x - s.x) / 70, -1, 1) * bw * .42, y = oy - d; box(g, o.star ? '#ff8fb8' : o === aim ? '#ffd75e' : '#8dffc4', x - 1, y - 1, 3, 3); } for (const m of [-1, 1]) box(g, '#8fd0ff', ox + m * 6, oy - 3, 2, 2); poly(g, '#ffffff', [[ox, oy - 3], [ox - 2.5, oy + 2], [ox + 2.5, oy + 2]]); text(g, '#8dffc4', 'RDR', bx + 2, by + 2); text(g, '#8dffc4', 'X' + s.combo, bx + bw - 4 * String(s.combo).length - 6, by + 2);
+    if (s.count > 0 || s.go > 0) this.radar(g, hx, H * (wide ? .42 : .43), Math.round(Math.min(H * .215, W * .3)), s);
     // 오른손 조종간과 왼손 스로틀
     if (wide) { const u = q, jx = W * .945 + s.ax * 7 * u, jy = H * .955 + s.ay * 4 * u, P = (c, x0, y0, ...L) => poly(g, c, L.map(([x, y]) => [x0 + x * u, y0 + y * u])); P('#090b10', W * .945, H, [-11, 0], [-8, -6], [8, -6], [11, 0]); P('#1b2029', jx, jy, [-5, 12], [-4.5, -14], [-2, -19], [4, -19], [6, -14], [5, 12]); P('#39424f', jx, jy, [-3.4, 10], [-3, -13], [-1, -17], [1, -17], [0, 10]); disc(g, '#ff5d6c', jx + 3 * u, jy - 16 * u, 1.6 * u); P('#4c5a3a', jx, jy, [-7.5, 16], [-7.5, -7], [-4, -10], [6, -9], [8.5, -4], [8, 16]); for (let i = 0; i < 3; i++) P('#66774e', jx, jy, [-7.5, -6 + i * 5], [5.5, -7 + i * 5], [6, -3.6 + i * 5], [-7.5, -2.4 + i * 5]); P('#3a4630', jx, jy, [-7.5, 9], [8, 8], [9, 20], [-8, 20]);
       const th = clamp((speed - 92) / 105), tx = W * .05, ty = H * .965 - th * 10 * u; P('#05070b', W * .05, H, [-4, 0], [-4, -22], [4, -22], [4, 0]); P('#1b2029', tx, ty, [-8, 3], [-8, -5], [8, -5], [8, 3]); P('#39424f', tx, ty, [-7, -2], [-7, -4.4], [7, -4.4], [7, -2]); P('#4c5a3a', tx, ty, [-10, 14], [-9.5, -3], [-6, -7.5], [7, -7.5], [9.5, -3], [9, 14]); for (let i = 0; i < 4; i++) P('#66774e', tx, ty, [-8 + i * 4.2, 2], [-8 + i * 4.2, -7.4], [-4.8 + i * 4.2, -7.4], [-4.8 + i * 4.2, 2]); }

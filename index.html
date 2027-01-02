@@ -58,7 +58,9 @@
   </div>
 
   <div id="flight" hidden><p class="pts"><b id="fScore">0</b>점 <span id="fInfo"></span></p><p id="fTip" role="status"></p></div>
-  <button type="button" id="fRoll" hidden>한 바퀴 <kbd>R</kbd></button>
+  <div id="fBtns" hidden><button type="button" id="fRoll">한 바퀴 <kbd>R</kbd></button><button type="button" id="fHold">일시 정지 <kbd>P</kbd></button><button type="button" id="fQuit">게임 그만하기</button></div>
+  <div id="fPause" role="group" aria-labelledby="fPauseT" hidden><strong id="fPauseT"></strong><p id="fPauseP"></p><button type="button" class="main" id="fGo">계속하기</button><button type="button" id="fQuit2">게임 그만하기</button><small>쉬는 시간은 계속 흐릅니다.</small></div>
+  <button type="button" id="fPlay" hidden>전투기 조종하기</button>
   <div id="fEnd" role="status" hidden></div>
 
   <div id="ask" hidden><p id="askt"></p><button type="button" data-press="yes" class="main">네, 공부했어요</button> <button type="button" data-press="fresh">지금부터 셀게요</button></div>
