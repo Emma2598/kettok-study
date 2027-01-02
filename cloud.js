@@ -177,6 +177,7 @@ export function openRoom(rid) {
   if (rid) roomOff = F.onSnapshot(F.collection(db, 'rooms', rid, 'screens'), s => { C.screens = new Map(s.docs.map(d => [d.id, d.data()])); changed(); }, () => {});
 }
 
+// flight/월요일/users/사용자 의 sec에는 비행 점수를 넣는다
 // ── 랭킹 ── daily/날짜/users/사용자, weekly/월요일/users/사용자 에 공부한 초만 올린다. boards/사용자 에는 보여 줄 방을 둔다
 export async function topOf(kind, key, n = 10) {
   const s = await F.getDocs(F.query(F.collection(db, kind, key, 'users'), F.orderBy('sec', 'desc'), F.limit(n)));
@@ -187,9 +188,14 @@ export const scoreOf = async (kind, key) => { const s = await F.getDoc(ref(kind,
 export const sendScore = (kind, key, sec) => closing ? null : F.setDoc(ref(kind, key, 'users', C.uid), { sec });
 export const sendBoard = data => closing ? null : F.setDoc(ref('boards', C.uid), data);
 export const boardOf = async uid => { const s = await F.getDoc(ref('boards', uid)); return s.exists() ? s.data() : null; };
-export async function clearRank({ daily, weekly }) {
+export const sendPresence = data => closing ? null : F.setDoc(ref('presence', C.uid), data);   // 친구 목록에 보이는 지금 상태
+export const presenceOf = async uid => { const s = await F.getDoc(ref('presence', uid)); return s.exists() ? s.data() : null; };
+export const joinedAt = () => Date.parse(auth?.currentUser?.metadata?.creationTime) || 0;
+export async function clearRank({ daily, weekly, flight = [] }) {
   const list = [ref('boards', C.uid), ...daily.map(d => ref('daily', d, 'users', C.uid)), ...weekly.map(w => ref('weekly', w, 'users', C.uid))];
   for (let i = 0; i < list.length; i += 400) { const b = F.writeBatch(db); for (const x of list.slice(i, i + 400)) b.delete(x); await b.commit(); }
+  // 규칙을 아직 다시 게시하지 않았으면 비행 점수는 올라간 적이 없으므로 넘어간다
+  for (const w of flight) await F.deleteDoc(ref('flight', w, 'users', C.uid)).catch(e => { if (e?.code !== 'permission-denied') throw e; });
 }
 
 // ── 계정 삭제: 남긴 것을 모두 지운 뒤 계정을 없앤다 ──
@@ -202,6 +208,7 @@ export async function removeAccount(pw, ranks) {
   for (const r of [...C.incoming, ...C.outgoing]) await dropRequest(r);
   closing = true;
   if (ranks) await clearRank(ranks);
+  await F.deleteDoc(ref('presence', uid)).catch(e => { if (e?.code !== 'permission-denied') throw e; });
   await F.deleteDoc(ref('states', uid));
   await F.deleteDoc(ref('profiles', uid));
   await F.deleteDoc(ref('ids', id));

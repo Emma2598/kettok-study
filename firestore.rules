@@ -51,12 +51,30 @@ service cloud.firestore {
       allow create, update: if signed() && uid == me() && isDay(week) && dayStart(week).dayOfWeek() == 1 && inTime(week, 184) && okScore(604800);
       allow delete: if signed() && uid == me();
     }
+    // 비행 점수: 한 주 동안 가장 높았던 점수. sec라는 이름을 함께 쓰지만 초가 아니라 점수다
+    match /flight/{week}/users/{uid} {
+      allow get: if signed();
+      allow list: if signed() && request.query.limit <= 10;
+      allow create, update: if signed() && uid == me() && isDay(week) && dayStart(week).dayOfWeek() == 1 && inTime(week, 184) && okScore(500000);
+      allow delete: if signed() && uid == me();
+    }
     // 랭킹에 참여한 사람의 방: 펫, 가구, 색만 있고 타이머와 시간표는 없다
     match /boards/{uid} {
       allow get: if signed();
       allow create, update: if signed() && uid == me()
         && request.resource.data.keys().hasOnly(['hue', 'mode', 'pet', 'home'])
         && request.resource.data.home.toys.size() <= 20 && request.resource.data.home.beds.size() <= 20;
+      allow delete: if signed() && uid == me();
+    }
+
+    // 지금 상태(공부 중, 쉬는 시간, 일시 정지): 친구만 볼 수 있다
+    match /presence/{uid} {
+      allow get: if signed() && (uid == me() || friends(me(), uid));
+      allow create, update: if signed() && uid == me()
+        && request.resource.data.keys().hasOnly(['day', 'tz', 'k', 'seen'])
+        && request.resource.data.day is string && request.resource.data.day.size() == 10
+        && request.resource.data.tz is number && request.resource.data.seen is number
+        && request.resource.data.k in ['study', 'pause', 'rest', 'done'];
       allow delete: if signed() && uid == me();
     }
 

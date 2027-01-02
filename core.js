@@ -1,5 +1,6 @@
 // 시간표, 공부 시간 계산, 색, 저장 상태. 화면과 무관한 계산만 모아 둔 파일입니다.
 import { cleanWorld } from './world.js';
+import { cleanPlanets } from './planet.js';
 import { cleanLook } from './breeds.js';
 import { GOODS, HOME0, KIND, STAGES } from './pet.js';
 
@@ -143,6 +144,7 @@ export const cleanPlan = p => { const s = cleanSystem(p || BASE), sec0 = x => Nu
 
 // ── 랭킹 ── 한 주는 월요일에 시작한다. 어느 나라에서든 그날이 끝나고 늦은 기록까지 들어온 뒤(날짜 + 40시간) 순위가 굳는다
 export const WIN = { daily: { need: 7, coin: 500, span: 1, back: 16 }, weekly: { need: 4, coin: 3000, span: 7, back: 9 } }, HOUR = 3600000;
+export const SINCE = '2027-01-02';   // 랭킹과 공개 기록은 배포한 이날부터 센다
 export const shiftDay = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 24 * HOUR).toISOString().slice(0, 10);
 export const weekOf = d => shiftDay(d, -((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7));
 export const isSettled = (kind, key, now = Date.now()) => now >= Date.parse(key + 'T00:00:00Z') + ((WIN[kind].span - 1) * 24 + 40) * HOUR;
@@ -183,8 +185,9 @@ export function palette(look, v) {
 // themes 만든 테마, look.pop 지금 버튼 색(없으면 처음 색)
 // intro 버튼 설명: todo 볼 차례, done 봄
 // rank 랭킹 참여 여부, prize 랭킹으로 받은 코인(d+날짜, w+월요일)
+// flight 월요일별 비행 최고 점수, fly 비행 랭킹 참여 여부, open 랭킹 프로필에 가입일과 날짜별 공부 시간을 보일지, planets 행성 공방에서 만든 행성들, 첫째가 출발 행성(재료는 owned에 p-로 시작하는 이름으로 남는다)
 // systems 만든 시간표, sys 고른 시간표, todos 할 일
-export const blank = () => ({ at: 0, rank: false, prize: {}, intro: '', themes: {}, systems: {}, sys: 'base', todos: {}, attend: {}, bell: { id: 'school', vol: .6 }, days: {}, bank: {}, pet: null, love: {}, owned: {}, bought: {}, used: {}, home: {}, look: { hue: 'sky', mode: 'light', pop: '', world: '' }, region: null });
+export const blank = () => ({ at: 0, rank: false, prize: {}, flight: {}, fly: false, open: false, planets: [], intro: '', themes: {}, systems: {}, sys: 'base', todos: {}, attend: {}, bell: { id: 'school', vol: .6 }, days: {}, bank: {}, pet: null, love: {}, owned: {}, bought: {}, used: {}, home: {}, look: { hue: 'sky', mode: 'light', pop: '', world: '' }, region: null });
 export const clone = o => JSON.parse(JSON.stringify(o));
 const sorted = o => Array.isArray(o) ? o.map(sorted) : o && typeof o === 'object' ? Object.keys(o).sort().map(k => [k, sorted(o[k])]) : o;
 export const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
@@ -196,7 +199,7 @@ export function merge(a, b) {
   m.attend = { ...o.attend, ...n.attend };
   m.prize = { ...o.prize, ...n.prize };
   for (const k of ['systems', 'todos', 'themes']) { m[k] = { ...o[k], ...n[k] }; for (const d in o[k]) if (n[k]?.[d] && (o[k][d].at || 0) > (n[k][d].at || 0)) m[k][d] = o[k][d]; }
-  for (const k of ['bank', 'love', 'bought', 'used']) { m[k] = { ...o[k], ...n[k] }; for (const d in o[k]) m[k][d] = Math.max(o[k][d], m[k][d]); }
+  for (const k of ['bank', 'love', 'bought', 'used', 'flight']) { m[k] = { ...o[k], ...n[k] }; for (const d in o[k]) m[k][d] = Math.max(o[k][d], m[k][d]); }
   m.pet = a.pet && b.pet ? (a.pet.born === b.pet.born ? (n.pet.breed || !o.pet.breed ? n : o) : a.pet.born < b.pet.born ? a : b).pet : a.pet || b.pet;
   return clone(m);
 }
@@ -213,9 +216,19 @@ export function homeOf(st) {
   if (!beds.length || st.home?.bed?.on) beds.push({ id: 'bed', ...h.bed });
   // bed와 bedId는 아직 예전 화면을 쓰는 친구를 위해 함께 보낸다
   // 세계 테마도 방 정보에 담아 보내므로 보안 규칙을 바꾸지 않아도 된다
-  return { ...h, world: cleanWorld(st.look?.world), bed: { x: beds[0].x, y: beds[0].y }, name, bedId: beds[0].id, beds, toys: on.filter(k => GOODS[k].type === 'toy').map(id => ({ id, ...spot(st.owned[id], { x: 60, y: .5 }) })) };
+  const planets = cleanPlanets(st.planets);
+  return { ...h, ...(planets.length && { planets }), world: cleanWorld(st.look?.world), bed: { x: beds[0].x, y: beds[0].y }, name, bedId: beds[0].id, beds, toys: on.filter(k => GOODS[k].type === 'toy').map(id => ({ id, ...spot(st.owned[id], { x: 60, y: .5 }) })) };
 }
 export const wearOf = st => Object.keys(st.owned).filter(k => GOODS[k]?.type === 'wear' && st.owned[k].on && k[0] === st.pet?.kind[0]);
+
+// 랭킹 프로필에 보이는 공부 기록: since 가입한 날, sec 총 공부 시간, days 날짜별 공부한 분(최근 90일)
+const DATE = /^20\d\d-[01]\d-[0-3]\d$/;
+export const cleanRecord = r => !r || typeof r !== 'object' ? null : { since: typeof r.since === 'string' && DATE.test(r.since) ? r.since : '', sec: num(r.sec, 0, 1e9, 0), days: Object.fromEntries(Object.entries(r.days && typeof r.days === 'object' ? r.days : {}).filter(([d, m]) => DATE.test(d) && Number.isFinite(m) && m > 0).sort().slice(-90).map(([d, m]) => [d, Math.min(1440, Math.floor(m))])) };
+// 친구의 지금 상태. 마지막 소식이 7분 넘게 없거나 일시 정지했으면 자리를 비운 것으로 본다
+export function presence(r, now = Date.now()) {
+  if (!r || typeof r !== 'object' || r.day !== nowAt(num(r.tz, -840, 720, 0)).day) return 'none';
+  return !(now - r.seen < 7 * 60000) || r.k === 'pause' ? 'away' : r.k === 'study' ? 'study' : 'rest';
+}
 
 // 친구가 보낸 화면은 믿을 수 없는 값이므로 형식에 맞는 것만 남긴다
 export function safeScreen(r) {
@@ -228,6 +241,6 @@ export function safeScreen(r) {
     plan: cleanPlan(r.plan),
     look: { hue: cleanHue(r.hue), mode: r.mode === 'dark' ? 'dark' : 'light' },
     pet: kind ? { ...cleanLook(p), name: String(p.name || '').slice(0, 8), stage: STAGES[p.stage] ? p.stage : 0, wear: ids(p.wear, 'wear').slice(0, 4), seed: String(p.seed || '').slice(0, 20) } : null,
-    home: { ...Object.fromEntries(Object.keys(HOME0).map(k => [k, spot(h[k], HOME0[k])])), world: cleanWorld(h.world), name: String(h.name || '').slice(0, 14), bedId, beds: beds.length ? beds : [{ id: bedId, ...bed }], toys: (Array.isArray(h.toys) ? h.toys : []).filter(t => t && ids([t.id], 'toy').length).slice(0, 8).map(t => ({ id: t.id, ...spot(t, { x: 60, y: .5 }) })) },
+    home: { ...Object.fromEntries(Object.keys(HOME0).map(k => [k, spot(h[k], HOME0[k])])), planets: cleanPlanets(h.planets), rec: cleanRecord(h.rec), world: cleanWorld(h.world), name: String(h.name || '').slice(0, 14), bedId, beds: beds.length ? beds : [{ id: bedId, ...bed }], toys: (Array.isArray(h.toys) ? h.toys : []).filter(t => t && ids([t.id], 'toy').length).slice(0, 8).map(t => ({ id: t.id, ...spot(t, { x: 60, y: .5 }) })) },
   };
 }

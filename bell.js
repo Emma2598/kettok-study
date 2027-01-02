@@ -20,6 +20,20 @@ const store = (mode, f) => new Promise((ok, no) => {
   q.onsuccess = () => { const t = q.result.transaction('f', mode), r = f(t.objectStore('f')); t.oncomplete = () => { ok(r.result); q.result.close(); }; t.onerror = t.onabort = () => { no(t.error); q.result.close(); }; };
 });
 
+// 수정을 두드리는 맑은 소리. 유리잔처럼 높은 울림이 먼저 사라지고, 동굴 메아리가 작게 따라온다
+const GLASS = [[1, 1, 1.5], [2.76, .26, .7], [5.4, .1, .32], [8.9, .04, .14]], PENTA = [0, 2, 4, 7, 9];
+export const noteOf = i => 523.25 * 2 ** (Math.floor(i / 5) + PENTA[i % 5] / 12);   // 어떻게 눌러도 어울리는 다섯 음
+export function ting(o, to, i, t, v) {
+  const f = noteOf(i);
+  for (const [k, a, len] of GLASS) { if (f * k > 15000) continue; const s = o.createOscillator(), q = o.createGain(); s.frequency.value = f * k; q.gain.setValueAtTime(0, t); q.gain.linearRampToValueAtTime(v * a, t + .003); q.gain.exponentialRampToValueAtTime(.0001, t + len); s.connect(q).connect(to); s.start(t); s.stop(t + len + .02); }
+}
+export function cavern(o) {
+  const into = o.createGain(), d = o.createDelay(1), back = o.createGain(), soft = o.createBiquadFilter(), wet = o.createGain(), lim = o.createDynamicsCompressor();
+  d.delayTime.value = .21; back.gain.value = .38; wet.gain.value = .32; soft.type = 'lowpass'; soft.frequency.value = 3200;
+  into.connect(lim); into.connect(d); d.connect(soft); soft.connect(back).connect(d); soft.connect(wet).connect(lim); lim.connect(o.destination); return into;
+}
+let cave = null;
+
 let ctx = null, mine = null, armed = null, ringing = null, trial = null, set = { id: 'school', vol: .6 };
 const cache = new Map();
 const decode = d => new OfflineAudioContext(1, 44100, 44100).decodeAudioData(d.slice(0));
@@ -53,6 +67,8 @@ export const bell = {
     if (this.busy) return; this.busy = true;
     try { const id = set.id, buf = await sound(id); if (buf && this.ready && id === set.id) { this.off(); const left = at - ctx.currentTime; if (left > .05) armed = start(buf, at, set.vol); } } finally { this.busy = false; }
   },
+  // 종소리를 '소리 없음'으로 두었으면 수정도 조용하다
+  async ting(i) { if (set.id === 'none' || set.vol <= 0 || !await this.unlock()) return false; cave ??= cavern(ctx); ting(ctx, cave, i, ctx.currentTime + .005, .1 + .32 * set.vol); return true; },
   get loud() { return !!ringing && ctx.currentTime < ringing.end; },
   hush() { stop(ringing); ringing = null; stop(trial); trial = null; },
   async preview(id, vol, done) { await this.unlock(); stop(trial); trial = null; const buf = await sound(id); if (buf && this.ready) trial = start(buf, ctx.currentTime + .03, Math.max(.05, vol), done); return !!trial; },

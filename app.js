@@ -1,13 +1,14 @@
 import { World, WORLDS, cleanWorld } from './world.js';
+import { CUSTOM, PARTS, MOST, PLANET0, cleanPlanet, cleanPlanets, colorOf, drawPlanet, isColor, missing, partId, partPrice } from './planet.js';
 import { sunAt } from './sun.js';
-import { POP0, THEMES, MINE, isHex, cleanTheme, themeColors, attendance, WIN, shiftDay, weekOf, isSettled, streakPrizes, BASE, build, cleanSystem, hm, LIMIT, minutes, summary, BONUS, DAILY, EVERY, HUES, PER_COIN, RESET, p2, nowAt, study, at, palette, blank, clone, same, merge, homeOf, wearOf, safeScreen } from './core.js';
+import { SINCE, presence, POP0, THEMES, MINE, isHex, cleanTheme, themeColors, attendance, WIN, shiftDay, weekOf, isSettled, streakPrizes, BASE, build, cleanSystem, hm, LIMIT, minutes, summary, BONUS, DAILY, EVERY, HUES, PER_COIN, RESET, p2, nowAt, study, at, palette, blank, clone, same, merge, homeOf, wearOf, safeScreen } from './core.js';
 import { BREEDS, breedsOf, cleanLook, eyeName, randomEye } from './breeds.js';
 import { CARE, FURN, GOODS, KIND, STAGES, goodsFor, stageOf } from './pet.js';
 import { UNIT, itemPx, petPx } from './pixel.js';
 import { Scene, put, yFrom } from './scene.js';
 import { BELLS, MAX, bell } from './bell.js';
 import { findRegion, readWeather, Sky } from './weather.js';
-import { C, me, start, why, need, signUp, signIn, signOut, loginId, saveProfile, saveState, sendScreen, askFriend, acceptFriend, dropRequest, unfriend, makeRoom, joinRoom, declineRoom, inviteTo, leaveRoom, renameRoom, openRoom, removeAccount, cleanId, findId, topOf, scoreOf, sendScore, sendBoard, boardOf, clearRank } from './cloud.js';
+import { C, me, start, why, need, signUp, signIn, signOut, loginId, saveProfile, saveState, sendScreen, askFriend, acceptFriend, dropRequest, unfriend, makeRoom, joinRoom, declineRoom, inviteTo, leaveRoom, renameRoom, openRoom, removeAccount, cleanId, findId, topOf, scoreOf, sendScore, sendBoard, boardOf, clearRank, sendPresence, presenceOf, joinedAt } from './cloud.js';
 import qrcode from './vendor/qrcode.js';
 
 const $ = id => document.getElementById(id);
@@ -73,7 +74,7 @@ function onState(remote, cached, pending) {
 
 // ── 시계 ──
 const total = o => Object.values(o).reduce((a, b) => a + b, 0);
-const spent = () => Object.keys(st.owned).reduce((s, k) => s + (GOODS[k]?.price || 0), 0) + Object.keys(st.bought).reduce((s, k) => s + (GOODS[k]?.price || 0) * st.bought[k], 0);
+const spent = () => Object.keys(st.owned).reduce((s, k) => s + (GOODS[k]?.price || partPrice(k)), 0) + Object.keys(st.bought).reduce((s, k) => s + (GOODS[k]?.price || 0) * st.bought[k], 0);
 const earned = () => total(st.bank) + (v ? v.sum : 0);
 const coins = () => Math.max(0, Math.floor(earned() / PER_COIN) + attendance(st.attend, day).coins + total(st.prize) - spent());
 function press(k) {
@@ -142,6 +143,49 @@ function dress() {
   const v = dark => Object.entries(themeColors(pop, dark)).map(([k, x]) => `--${k}:${x}`).join(';');
   sheet.textContent = pop === POP0 ? '' : `body,.pop,#ask,#join{${v(false)}}body.dark,.dark .pop,.dark #ask,.dark #join{${v(true)}}body{${Object.entries(ART).map(([k, x]) => `${k}:${x.replaceAll('%23ff9fb0', '%23' + pop.slice(1))}`).join(';')}}`;
 }
+// 쉬는 시간에 수정을 두드리면 소리가 난다. 소리가 아직 허락되지 않았으면 손을 뗄 때(click) 낸다
+{
+  const c = scene.q('.world'), hit = e => scene.world.gemAt(e.offsetX, e.offsetY); let rung = false;
+  const ring = h => { scene.world.strike(h.m); bell.ting(h.i); };
+  c.addEventListener('pointerdown', e => { rung = false; const h = hit(e); if (h && bell.ready) { rung = true; ring(h); } });
+  c.addEventListener('click', e => { const h = !rung && hit(e); rung = false; if (h) ring(h); });
+  c.addEventListener('pointermove', e => { c.style.cursor = hit(e) || scene.world.onPlanet(e.offsetX, e.offsetY) >= 0 ? 'pointer' : ''; });
+  // 내 행성: 누르면 공방이 열리고, 끌면 자리를 옮긴다. 가로 화면과 세로 화면의 자리는 따로 기억한다
+  let hold = null, slid = false;
+  c.addEventListener('pointerdown', e => { slid = false; const W = scene.world, i = W.onPlanet(e.offsetX, e.offsetY); if (i < 0 || e.button) return; const h = W.homes[i]; hold = { i, x: e.clientX, y: e.clientY, dx: e.offsetX - h[0] / W.W * c.clientWidth, dy: e.offsetY - h[1] / W.H * c.clientHeight }; c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', e => { if (!hold) return; if (!slid && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) < 7) return; slid = true; const W = scene.world, p = W.owns[hold.i]; if (!p) return; p[W.W > W.H ? 'w' : 'h'] = [Math.min(.96, Math.max(.04, (e.offsetX - hold.dx) / c.clientWidth)), Math.min(.92, Math.max(.06, (e.offsetY - hold.dy) / c.clientHeight))]; c.style.cursor = 'grabbing'; W.draw(0); });
+  for (const k of ['pointerup', 'pointercancel']) c.addEventListener(k, () => { const h = hold; hold = null; if (!h || !slid) return; c.style.cursor = ''; const P = cleanPlanets(st.planets), q = scene.world.owns[h.i], k = scene.world.W > scene.world.H ? 'w' : 'h'; if (P[h.i] && q?.[k]) { P[h.i][k] = q[k].map(n => Math.round(n * 1000) / 1000); st.planets = P; save(); furnish(); } });
+  c.addEventListener('click', e => { if (slid) { slid = false; return; } const i = scene.world.onPlanet(e.offsetX, e.offsetY); if (i >= 0) { pAt = i; location.hash = 'planet'; } });
+}
+// ── 전투기 조종 ── 쉬는 시간의 미니 게임. 점수는 코인이 되지 않는다
+{
+  const W = scene.world, c = scene.q('.world'), keys = new Set(), DIR = { KeyW: [0, -1], ArrowUp: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyS: [0, 1], ArrowDown: [0, 1], KeyD: [1, 0], ArrowRight: [1, 0] };
+  let grip = null, tipT, endT, run = null;
+  const top = () => Math.max(0, ...Object.values(st.flight)), num = n => n.toLocaleString('ko-KR'), flying = () => W.mode === 'cockpit' && !$('clock').inert && !document.querySelector('dialog[open]');
+  const tip = (t, ms = 2600) => { $('fTip').textContent = t; clearTimeout(tipT); if (ms) tipT = setTimeout(() => { $('fTip').textContent = ''; }, ms); };
+  const info = () => { const s = W.fl; $('fScore').textContent = num(s?.score || 0); $('fInfo').textContent = `Lv ${s?.lv || 1}${s?.combo > 1 ? ` · ${s.combo}연속` : ''} · 최고 ${num(Math.max(top(), s?.ranked || 0))}`; };
+  const keep = s => { if (!s?.ranked) return false; const k = weekOf(day), best = top(), new_ = s.ranked > (st.flight[k] || 0); if (new_) { st.flight[k] = s.ranked; save(); sendRanks(); } return s.ranked > best; };
+  W.onMode = (m, was) => {
+    const on = m === 'cockpit'; $('clock').classList.toggle('cockpit', on); $('clock').classList.toggle('landing', m === 'land'); $('flight').hidden = $('fRoll').hidden = !on; keys.clear(); grip = null; c.style.cursor = '';
+    if (on) { run = null; info(); tip(matchMedia('(pointer:coarse)').matches ? '화면을 끌어서 조종해 고리를 통과하세요.' : 'WASD나 화살표 키로 조종해 고리를 통과하세요. R은 한 바퀴입니다.', 9000); }
+    if (was === 'cockpit') { const s = W.fl, best = keep(s); if (m === 'land' && s?.score) { run = s;
+      $('fEnd').replaceChildren(el('p', '', '착륙합니다'), el('strong', '', num(s.score) + '점'), el('p', '', `고리 ${s.hits}개 · 최고 ${s.best}연속 · 한 바퀴 통과 ${s.loops}번 · Lv ${s.lv}`), ...(s.ranked < s.score ? [el('p', '', `기록은 처음 10분 점수 ${num(s.ranked)}점`)] : []), ...(best ? [el('b', '', '새 최고 기록!')] : []));
+      $('fEnd').hidden = false; clearTimeout(endT); endT = setTimeout(() => { $('fEnd').hidden = true; }, 7500); } }
+    if (m !== 'land') $('fEnd').hidden = true;
+  };
+  W.onRing = (n, s, spin) => { info(); if (!n) return tip('고리를 놓쳤습니다. 연속 기록이 끊겼습니다.'); bell.ting(Math.min(11, s.combo - 1)); if (spin) tip(`한 바퀴 돌며 통과! +${n}점`); };
+  W.onLevel = lv => { info(); tip(`Lv ${lv}! ${{ 3: '고리가 움직이기 시작합니다.', 5: '옆바람이 붑니다.', 10: '가장 어려운 단계입니다.' }[lv] || '더 빨라지고 고리가 작아집니다.'}`, 3200); };
+  const aim = () => { let x = 0, y = 0; for (const k of keys) { x += DIR[k][0]; y += DIR[k][1]; } W.steer(Math.sign(x), Math.sign(y)); }, roll = () => { if (!W.rollOver() && W.fl?.cool > 0) tip('잠시 뒤에 다시 돌 수 있습니다.', 1200); };
+  // 한글 입력 상태에서도 되도록 글자가 아니라 키의 자리(code)로 읽는다
+  addEventListener('keydown', e => { if (!flying() || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,textarea')) return; if (e.code === 'KeyR') { e.preventDefault(); if (!e.repeat) roll(); } else if (DIR[e.code]) { e.preventDefault(); keys.add(e.code); aim(); } });
+  addEventListener('keyup', e => { if (keys.delete(e.code) && flying()) aim(); });
+  addEventListener('blur', () => { if (keys.size) { keys.clear(); aim(); } });
+  $('fRoll').addEventListener('click', roll);
+  c.addEventListener('pointerdown', e => { if (!flying()) return; grip = { x: e.clientX, y: e.clientY }; c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', e => { if (!grip || !flying()) return; const r = Math.min(110, innerWidth * .2); W.steer((e.clientX - grip.x) / r, (e.clientY - grip.y) / r); });
+  for (const k of ['pointerup', 'pointercancel']) c.addEventListener(k, () => { if (grip) { grip = null; if (flying()) W.steer(0, 0); } });
+  addEventListener('pagehide', () => { if (W.mode === 'cockpit') keep(W.fl); });
+}
 // 펫 방 ↔ 세계
 function goWorld(id) { st.look = { ...st.look, world: cleanWorld(id) }; if (id && outside) look(false); if (flipped) flip(false); save(); painted = ''; scene.key = ''; furnish(); last = -1; tick(); themeKey = ''; themes(); }
 let painted = '', playing = null, shopKey = '';
@@ -185,8 +229,8 @@ function tick() {
   for (const e of all('.coins')) e.textContent = c;
   $('purse').setAttribute('aria-label', c + '코인, 출석과 코인 보기');
   $('gauge').setAttribute('y', 11 - Math.round(10 * (earned() % PER_COIN) / PER_COIN));
-  paint(); checkIn(); petBar(); tray(); shop(); showAdopt(); bells();
-  scene.tick(v, n.t, petView());
+  paint(); checkIn(); beat(); petBar(); tray(); shop(); showAdopt(); bells();
+  scene.tick(v, n.t, petView()); $('toPlanet').hidden = st.look.world !== 'space'; $('toPlanet').textContent = st.planets.length ? '행성 공방' : '행성 만들기'; planet();
   out.level = v.level; scene.q('.sign').textContent = homeOf(st).name; scene.q('.sign').hidden = !st.pet;
   sunlight(); wall(n);
   if (!$('room').hidden) tiles();
@@ -458,7 +502,7 @@ function petBar() {
 $('renameForm').addEventListener('submit', e => { e.preventDefault(); const n = $('petRename').value.trim().slice(0, 8); if (n) { st.pet.name = n; save(); last = -1; pop(); tick(); toast('이름을 바꿨습니다.'); } });
 
 // ── 물건 누르기와 옮기기 ──
-const PAGES = ['me', 'room', 'sound', 'timer', 'rank', 'visit', 'theme'], VIEWS = ['food', 'bed', 'closet', ...PAGES];
+const PAGES = ['me', 'room', 'sound', 'timer', 'rank', 'visit', 'theme', 'planet'], VIEWS = ['food', 'bed', 'closet', ...PAGES];
 let drag = null, moved = false;
 const OPEN = { food: 'food', bed: 'bed', wardrobe: 'closet' };
 const where = id => st.owned[id] || (st.home[id] ||= {});
@@ -566,7 +610,7 @@ function mini({ pop, hue }) {   // 그 테마를 입힌 작은 방
 let themeKey = '', making = '';
 function themes() {
   if ($('theme').hidden) return;
-  const key = JSON.stringify([st.look, st.themes, st.pet]); if (key === themeKey) return; themeKey = key;
+  const key = JSON.stringify([st.look, st.themes, st.pet, st.planets]); if (key === themeKey) return; themeKey = key;
   const foc = document.activeElement?.dataset?.t, card = (x, id) => {
     const b = el('button', 'pick', mini(x), el('b', '', x.name)); b.type = 'button'; b.dataset.t = id; b.setAttribute('aria-pressed', x.pop === popNow() && x.hue === st.look.hue); b.addEventListener('click', () => wearTheme(x)); return b;
   };
@@ -574,7 +618,7 @@ function themes() {
     const pic = id ? el('span', 'mini', el('canvas')) : mini({ pop: popNow(), hue: st.look.hue }), b = el('button', 'pick', pic, el('b', '', id ? WORLDS[id].name : '펫 방')); if (id) b.append(el('small', '', WORLDS[id].say));
     b.type = 'button'; b.dataset.t = 'w' + id; b.setAttribute('aria-pressed', cleanWorld(st.look.world) === id); b.addEventListener('click', () => { goWorld(id); if (id) toast(`${WORLDS[id].name} 테마로 바꿨습니다.`); }); return el('li', '', b);
   }));
-  for (const [i, id] of Object.keys(WORLDS).entries()) { const w = new World($('worlds').querySelectorAll('canvas')[i]); w.px = 1.5; w.still = true; w.t = 3; w.set(id, { kind: 'class', i: 2, level: .8, on: true }); }
+  for (const [i, id] of Object.keys(WORLDS).entries()) { const w = new World($('worlds').querySelectorAll('canvas')[i]); w.px = 1.5; w.still = true; w.t = 3; w.set(id, { kind: 'class', i: 2, level: .8, on: true }, { planets: cleanPlanets(st.planets) }); }
   $('themes').replaceChildren(...THEMES.map((x, i) => el('li', '', card(x, 'p' + i))));
   $('myThemes').replaceChildren(...myThemes().map(id => {
     const x = cleanTheme(st.themes[id]), named = (b, t) => { b.setAttribute('aria-label', `${x.name} ${t}`); return b; };
@@ -672,9 +716,22 @@ function ring() {
     if (document.hidden && 'Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(s => s.showNotification('케똑스터디', { body: nameOf(u) + t, icon: 'icons/icon-192.png', tag: id })).catch(() => {});
   }
 }
+// 친구에게 보일 내 상태를 보내고, 프로필을 보는 동안 친구들의 상태를 읽는다
+let presKey = '', presAt = 0; const pres = new Map(), LOOK = { study: '공부 중', rest: '쉬는 시간', away: '자리 비움', none: '아직 출석 전' }, RANKED = Object.keys(LOOK);
+function beat() {
+  if (!C.enabled || !C.uid || !synced || !v || !C.friends.length || !st.attend[day]) return;
+  const k = v.kind === 'class' ? v.on ? 'study' : 'pause' : v.kind === 'end' ? 'done' : 'rest', key = C.uid + day + k, now = Date.now(); if (key === presKey && now - presAt < 5 * 60000) return;
+  presKey = key; presAt = now; Promise.resolve(sendPresence({ day, tz: new Date().getTimezoneOffset(), k, seen: now })).catch(() => {});
+}
+async function readPres() {
+  if ($('me').hidden || !C.uid || document.hidden) return; const uid = C.uid;
+  await Promise.all(C.friends.map(async u => { try { pres.set(u, await presenceOf(u)); } catch { pres.delete(u); } })); if (C.uid === uid) changed();
+}
+setInterval(readPres, 60000);
+const stateOf = u => pres.has(u) ? presence(pres.get(u)) : '';
 function profile(p) {
   $('notify').hidden = !('Notification' in window) || Notification.permission !== 'default';
-  const key = JSON.stringify([C.uid, p, C.incoming, C.outgoing, C.friends, C.rooms, C.invites, [...C.people]]);
+  const key = JSON.stringify([C.uid, p, C.incoming, C.outgoing, C.friends, C.rooms, C.invites, [...C.people], C.friends.map(stateOf)]);
   if (key === meKey) return;
   meKey = key;
   face($('bigFace'), p); $('noPhoto').hidden = !p.photo;
@@ -686,7 +743,7 @@ function profile(p) {
     ...C.incoming.map(r => el('div', '', faceOf(C.people.get(r.from)), el('p', '', nameOf(r.from) + '님이 친구 요청을 보냈습니다.', el('small', '', idOf(r.from))), btn('수락', async () => { await acceptFriend(r); return nameOf(r.from) + '님과 친구가 되었습니다.'; }, 'main'), btn('거절', () => dropRequest(r)))),
     ...C.invites.map(r => el('div', '', faceOf(C.people.get(r.owner)), el('p', '', `${nameOf(r.owner)}님이 "${r.name}" 룸에 초대했습니다. (${r.members.length}/${r.max}명)`, el('small', '', idOf(r.owner))), btn('수락', async () => { await joinRoom(r.id); enter(r.id, r); }, 'main'), btn('거절', () => declineRoom(r.id)))));
   $('friends').replaceChildren(
-    ...C.friends.map(u => el('li', '', faceOf(C.people.get(u)), el('p', '', nameOf(u), el('small', '', idOf(u))), btn('친구 끊기', async () => { if (await confirmBox(`${nameOf(u)}님과 친구를 끊을까요?`, '끊기')) await unfriend(u); }))),
+    ...C.friends.map(u => [u, stateOf(u)]).sort((a, b) => RANKED.indexOf(a[1]) - RANKED.indexOf(b[1])).map(([u, s]) => el('li', s && 'is-' + s, faceOf(C.people.get(u)), el('p', '', nameOf(u), el('small', '', idOf(u))), ...(s ? [el('span', 'now', LOOK[s])] : []), btn('친구 끊기', async () => { if (await confirmBox(`${nameOf(u)}님과 친구를 끊을까요?`, '끊기')) await unfriend(u); }))),
     ...C.outgoing.map(r => el('li', '', faceOf(C.people.get(r.to)), el('p', '', nameOf(r.to), el('small', '', '수락을 기다리는 중')), btn('요청 취소', () => dropRequest(r)))),
     ...(C.friends.length + C.outgoing.length ? [] : [el('li', 'none', '아직 친구가 없습니다. QR 코드를 보여 주거나 아이디를 알려 주세요.')]));
   $('rooms').replaceChildren(
@@ -841,24 +898,35 @@ function tiles() {
 }
 
 // ── 랭킹 ── 참여한 사람만 공부 시간과 방을 올린다
-const weekSum = w => { let s = 0; for (let i = 0; i < 7; i++) { const d = shiftDay(w, i); s += d === day ? (v && today().ok ? v.sum : 0) : st.bank[d] || 0; } return s; };
+const weekSum = w => { let s = 0; for (let i = 0; i < 7; i++) { const d = shiftDay(w, i); if (d >= SINCE) s += d === day ? (v && today().ok ? v.sum : 0) : st.bank[d] || 0; } return s; };
 const ranking = () => C.enabled && C.uid && synced && st.rank;
-const rankKeys = () => { const D = [...new Set([...Object.keys(st.bank), day])].filter(d => /^\d{4}-\d\d-\d\d$/.test(d)); return { daily: D, weekly: [...new Set(D.map(weekOf))] }; };
+const rankKeys = () => { const D = [...new Set([...Object.keys(st.bank), day])].filter(d => /^\d{4}-\d\d-\d\d$/.test(d)); return { daily: D, weekly: [...new Set(D.map(weekOf))], flight: Object.keys(st.flight).filter(k => /^\d{4}-\d\d-\d\d$/.test(k)) }; };
+const dateOf = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+function recordOf() {   // 랭킹 프로필에 보일 내 공부 기록
+  if (!st.open) return {};
+  const all = { ...st.bank, [day]: today().ok && v ? v.sum : 0 }, D = Object.keys(all).filter(d => /^\d{4}-\d\d-\d\d$/.test(d) && d >= SINCE && all[d] >= 60).sort(), at = joinedAt();
+  return { rec: { since: at ? dateOf(new Date(at)) : Object.keys(st.attend).sort()[0] || day, sec: 60 * D.reduce((s, d) => s + Math.floor(all[d] / 60), 0), days: Object.fromEntries(D.slice(-90).map(d => [d, Math.floor(all[d] / 60)])) } };
+}
 let sentRank = {}, boarded = '', boardT, rankKind = 'daily', rankRun = { daily: 0, weekly: 0 }, settling = false, rankAsk = 0;
 async function sendRanks() {
   if (!ranking() || !v) return;
   const uid = C.uid, y = shiftDay(day, -1), list = [['daily', day, today().ok ? v.sum : 0], ['daily', y, st.bank[y] || 0], ['weekly', weekOf(day), weekSum(weekOf(day))], ['weekly', weekOf(y), weekSum(weekOf(y))]];
-  await Promise.all(list.map(async ([kind, key, sec]) => {
+  showRoom();
+  await Promise.all(list.filter(([kind, key]) => key >= (kind === 'daily' ? SINCE : weekOf(SINCE))).map(async ([kind, key, sec]) => {
     const k = uid + kind + key; sec = Math.min(Math.floor(sec), 86400 * WIN[kind].span);
-    if (sentRank[k] === sec || (!sec && !sentRank[k]) || isSettled(kind, key)) return;
+    if (sentRank[k] === sec || (!sec && !sentRank[k] && key !== weekOf(SINCE)) || isSettled(kind, key)) return;
     try { await sendScore(kind, key, sec); sentRank[k] = sec; } catch {}
   }));
+  if (st.fly) for (const w of [weekOf(day), weekOf(shiftDay(day, -7))]) {   // 비행 점수: 한 주의 최고 점수
+    const n = Math.min(500000, Math.floor(st.flight[w] || 0)), k = uid + 'flight' + w; if (!n || sentRank[k] >= n || isSettled('weekly', w)) continue;
+    try { await sendScore('flight', w, n); sentRank[k] = n; } catch {}
+  }
 }
 function showRoom() {   // 방이 바뀌면 조금 모았다가 올린다
   clearTimeout(boardT);
   boardT = setTimeout(async () => {
     if (!ranking() || !st.pet) return;
-    const b = { hue: st.look.hue, mode: st.look.mode, pet: petView(), home: homeOf(st) }, key = C.uid + JSON.stringify(b); if (key === boarded) return;
+    const b = { hue: st.look.hue, mode: st.look.mode, pet: petView(), home: { ...homeOf(st), ...recordOf() } }, key = C.uid + JSON.stringify(b); if (key === boarded) return;
     try { await sendBoard(b); boarded = key; } catch {}
   }, 2500);
 }
@@ -875,7 +943,7 @@ async function settleRanks() {
     const got = [];
     for (const kind of ['daily', 'weekly']) {
       const now = kind === 'daily' ? day : weekOf(day), won = [];
-      for (let i = WIN[kind].back; i > 0; i--) { const key = shiftDay(now, -i * WIN[kind].span); if (isSettled(kind, key)) won.push([key, await first(kind, key, kind === 'daily' ? st.bank[key] : weekSum(key))]); }
+      for (let i = WIN[kind].back; i > 0; i--) { const key = shiftDay(now, -i * WIN[kind].span); if (isSettled(kind, key) && key >= (kind === 'daily' ? SINCE : weekOf(SINCE))) won.push([key, await first(kind, key, kind === 'daily' ? st.bank[key] : weekSum(key))]); }
       if (C.uid !== uid || !st.rank) return;
       const { run, add } = streakPrizes(kind, won, st.prize); rankRun[kind] = run; Object.assign(st.prize, add);
       const c = total(add); if (c) got.push(`${kind === 'daily' ? '7일 연속 하루' : '4주 연속 주간'} 랭킹 1위 상으로 ${c}코인을 받았습니다!`);
@@ -885,20 +953,20 @@ async function settleRanks() {
   } catch {} finally { settling = false; }
   rankNote();
 }
-const spell = s => s >= 3600 ? `${Math.floor(s / 3600)}시간 ${Math.floor(s / 60) % 60}분` : s >= 60 ? `${Math.floor(s / 60)}분` : `${s}초`;
+const spellTime = s => s >= 3600 ? `${Math.floor(s / 3600)}시간 ${Math.floor(s / 60) % 60}분` : s >= 60 ? `${Math.floor(s / 60)}분` : `${s}초`;
 function rankNote() {
   const on = !!C.uid;
   $('rankIn').hidden = !on || !synced || st.rank; $('rankOff').hidden = !on || !st.rank; $('rankLogin').hidden = on; $('rankBox').hidden = !on;
   $('rankRun').hidden = !st.rank; $('rankRun').textContent = `확정된 1위 기록: 하루 랭킹 ${rankRun.daily}/${WIN.daily.need}일 연속, 주간 랭킹 ${rankRun.weekly}/${WIN.weekly.need}주 연속`;
-  $('rankDay').setAttribute('aria-pressed', rankKind === 'daily'); $('rankWeek').setAttribute('aria-pressed', rankKind === 'weekly');
+  $('rankDay').setAttribute('aria-pressed', rankKind === 'daily'); $('rankWeek').setAttribute('aria-pressed', rankKind === 'weekly'); const f = rankKind === 'flight'; $('rankFly').setAttribute('aria-pressed', f); $('flyIn').hidden = !(f && st.rank && !st.fly); $('flyNote').hidden = !f; $('prizeBox').hidden = f; $('rankFrom').hidden = f; $('openBox').hidden = !on || !st.rank; $('openSay').textContent = st.open ? '랭킹에서 내 이름을 누른 사람에게 가입한 날, 총 공부 시간, 날짜별 공부 시간이 보입니다.' : '지금은 숨겨져 있습니다. 보이게 하면 랭킹에서 내 이름을 누른 사람에게 가입한 날, 총 공부 시간, 날짜별 공부 시간이 보입니다.'; $('openBtn').textContent = st.open ? '숨기기' : '보이게 하기';
 }
 async function showRank() {
   rankNote(); if (!C.uid || $('rank').hidden) return;
-  const ask = ++rankAsk, kind = rankKind, key = kind === 'daily' ? day : weekOf(day), d = s => `${+s.slice(5, 7)}월 ${+s.slice(8)}일`;
+  const ask = ++rankAsk, kind = rankKind, spell = kind === 'flight' ? n => n.toLocaleString('ko-KR') + '점' : spellTime, key = kind === 'daily' ? day : weekOf(day), d = s => `${+s.slice(5, 7)}월 ${+s.slice(8)}일`;
   $('rankWhen').textContent = kind === 'daily' ? d(key) : `${d(key)} ~ ${d(shiftDay(key, 6))}`;
   const say = t => $('ranks').replaceChildren(el('li', 'none', t));
   if ($('ranks').dataset.k !== kind + key) { say('불러오는 중입니다.'); $('ranks').dataset.k = kind + key; }
-  let rows; try { await sendRanks(); rows = await topOf(kind, key); await need(rows.map(r => r.uid)); } catch (e) { if (ask === rankAsk) say(why(e)); return; }
+  let rows; try { await sendRanks(); rows = await topOf(kind, key); await need(rows.map(r => r.uid)); } catch (e) { if (ask === rankAsk) say(kind === 'flight' && e?.code === 'permission-denied' ? '비행 랭킹을 준비하고 있습니다.' : why(e)); return; }
   if (ask !== rankAsk || !C.uid) return;
   if (!rows.length) return say('아직 기록이 없습니다.');
   const foc = document.activeElement?.closest?.('#ranks button')?.dataset.u;
@@ -907,26 +975,31 @@ async function showRank() {
     b.type = 'button'; b.dataset.u = r.uid; b.setAttribute('aria-label', `${n}위 ${p?.name || '이름 없음'}, ${spell(r.sec)}. 눌러서 방 보기`); b.addEventListener('click', () => run(() => openVisit(r.uid), b));
     return el('li', '', b);
   }));
-  if (st.rank && !rows.some(r => r.uid === C.uid)) { const s = kind === 'daily' ? (today().ok ? v.sum : 0) : weekSum(key); $('ranks').append(el('li', 'none', `내 기록 ${spell(Math.floor(s))}, 아직 10위 밖입니다.`)); }
+  if (st.rank && !rows.some(r => r.uid === C.uid)) { const s = kind === 'flight' ? st.flight[key] || 0 : kind === 'daily' ? (today().ok ? v.sum : 0) : weekSum(key); $('ranks').append(el('li', 'none', `내 기록 ${spell(Math.floor(s))}, 아직 10위 밖입니다.`)); }
   if (foc) $('ranks').querySelector(`[data-u="${foc}"]`)?.focus();
 }
-for (const [id, k] of [['rankDay', 'daily'], ['rankWeek', 'weekly']]) $(id).addEventListener('click', () => { rankKind = k; showRank(); });
-$('rankJoin').addEventListener('click', () => { st.rank = true; save(); rankNote(); showRank().then(settleRanks); toast('랭킹에 참여했습니다.'); });
+for (const [id, k] of [['rankDay', 'daily'], ['rankWeek', 'weekly'], ['rankFly', 'flight']]) $(id).addEventListener('click', () => { rankKind = k; showRank(); });
+$('rankJoin').addEventListener('click', () => { st.rank = st.open = true; save(); rankNote(); showRank().then(settleRanks); toast('랭킹에 참여했습니다.'); });
+$('openBtn').addEventListener('click', () => { st.open = !st.open; save(); rankNote(); toast(st.open ? '공부 기록을 보이게 했습니다.' : '공부 기록을 숨겼습니다.'); });
+$('flyJoin').addEventListener('click', () => { st.fly = true; save(); showRank(); toast('비행 랭킹에 참여했습니다.'); });
 $('rankQuit').addEventListener('click', () => run(async () => {
-  if (!await confirmBox('랭킹에서 나갈까요? 올린 공부 시간과 방이 랭킹에서 지워지고, 이어 온 1위 기록도 사라집니다. 받은 코인은 그대로입니다.', '나가기')) return;
-  st.rank = false; save(); clearTimeout(boardT);
-  try { await clearRank(rankKeys()); } catch (e) { st.rank = true; save(); throw e; }
+  if (!await confirmBox('랭킹에서 나갈까요? 올린 공부 시간과 비행 점수, 방이 랭킹에서 지워지고, 이어 온 1위 기록도 사라집니다. 받은 코인은 그대로입니다.', '나가기')) return;
+  const fly = st.fly; st.rank = st.fly = false; save(); clearTimeout(boardT);
+  try { await clearRank(rankKeys()); } catch (e) { st.rank = true; st.fly = fly; save(); throw e; }
   sentRank = {}; boarded = ''; rankRun = { daily: 0, weekly: 0 }; try { localStorage.removeItem('study-clock-win:' + C.uid); } catch {}
   showRank(); return '랭킹에서 나왔습니다.';
 }));
 // 랭킹에 있는 사람의 방 구경하기. 펫은 보는 사람의 시각에 맞춰 혼자 논다
 let guest = null;
 async function openVisit(uid) {
-  const raw = uid === C.uid ? { hue: st.look.hue, mode: st.look.mode, pet: petView(), home: homeOf(st) } : await boardOf(uid);
+  const raw = uid === C.uid ? { hue: st.look.hue, mode: st.look.mode, pet: petView(), home: { ...homeOf(st), ...recordOf() } } : await boardOf(uid);
   if (!raw) throw { say: '아직 보여 줄 방이 없습니다.' };
   const s = safeScreen(raw), t = el('div', 'tile'), box = el('div', 'scene'), p = C.people.get(uid); t.append(box); $('visitBox').replaceChildren(t);
   guest = { s, t, uid, sc: new Scene(box, false) }; $('visith').textContent = `${p?.name || '이름 없음'} · ${s.home.name || '공부방'}`;
   $('visitPet').textContent = s.pet ? `${BREEDS[s.pet.breed].name} ${s.pet.name} (${STAGES[s.pet.stage].name})` : '아직 펫이 없습니다';
+  const R = s.home.rec, big = (a, b) => el('p', '', el('small', '', a), el('b', '', b)), ymd = d => `${+d.slice(0, 4)}년 ${+d.slice(5, 7)}월 ${+d.slice(8)}일`, D = R ? Object.keys(R.days).reverse() : [], top = Math.max(1, ...Object.values(R?.days || {}));
+  $('visitRec').replaceChildren(...(!R ? [el('p', 'fine', uid === C.uid ? '내 공부 기록은 숨겨져 있습니다. 랭킹 페이지 아래에서 보이게 할 수 있습니다.' : '공부 기록을 공개하지 않았습니다.')] : [el('div', 'sums', big('가입한 날', R.since ? ymd(R.since) : '알 수 없음'), big('총 공부 시간', spellTime(R.sec)), big('공부한 날', `${D.length}일`)), el('h2', '', '날짜별 공부 시간'),
+    D.length ? el('ol', 'log', ...D.map(d => { const bar = el('i'); bar.style.width = Math.max(2, R.days[d] / top * 100) + '%'; return el('li', '', el('span', '', `${+d.slice(5, 7)}월 ${+d.slice(8)}일 (${'일월화수목금토'[new Date(d + 'T00:00:00Z').getUTCDay()]})`), el('span', 'bar', bar), el('b', '', spellTime(R.days[d] * 60))); })) : el('p', 'fine', '아직 기록이 없습니다.'), el('p', 'fine', `2027년 1월 2일부터 공부한 기록입니다.${D.length >= 90 ? ' 최근 90일까지 보입니다.' : ''}`)]));
   location.hash = 'visit';
 }
 function visit() {
@@ -996,14 +1069,70 @@ $('tourBack').addEventListener('click', () => { tourI--; tourStep(); });
 $('tourSkip').addEventListener('click', tourEnd);
 $('tourAgain').addEventListener('click', () => { if (st.pet?.breed) tour(); else toast('펫을 먼저 데려와 주세요.'); });
 
+// ── 행성 공방 ── 고르는 것은 공짜이고, 만들 때 아직 없는 재료의 값만 낸다
+let draft = null, pAt = 0, pKey = '', spinT = 0, pT = 0, slot = 'c';
+const pName = { t: '종류', c: '색', s: '크기', r: '고리', d: '꾸미기' }, SLOTS = { c: '바탕색', k: '무늬색', m: '포인트 색' };
+function seePlanet(dt = 0) {
+  const c = $('pSee'), w = Math.round(c.clientWidth / 3), h = Math.round(c.clientHeight / 3); if (!w || !h) return; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  pT += dt; const g = c.getContext('2d'); g.fillStyle = '#12123a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 46; i++) { g.fillStyle = i % 5 ? '#8d8fd0' : '#fff3d6'; if (Math.sin(pT + i * 2.3) > -.6) g.fillRect((i * i * 37 + i * 61) % w, (i * i * 13 + i * 47) % h, 1, 1); }
+  drawPlanet(g, draft, w / 2, h / 2 + 2, h * .235 * PARTS.s[draft.s][2], pT);
+}
+const load = i => { const P = cleanPlanets(st.planets); pAt = Math.min(i, P.length, MOST - 1); draft = P[pAt] || { ...PLANET0, d: [] }; $('pName').value = draft.name; slot = 'c'; pKey = ''; planet(); seePlanet(); };
+function openPlanet() { load(pAt); clearInterval(spinT); if (!matchMedia('(prefers-reduced-motion:reduce)').matches) spinT = setInterval(() => seePlanet(.1), 100); }
+function planet() {
+  if ($('planet').hidden || !draft) return;
+  const c = coins(), key = JSON.stringify([draft, c, slot, st.owned, st.planets, pAt]); if (key === pKey) return; pKey = key;
+  const foc = document.activeElement?.dataset?.p, P = cleanPlanets(st.planets), need = missing(draft, st.owned, pAt), sum = need.reduce((s, k) => s + partPrice(k), 0), made = JSON.stringify(P[pAt]) === JSON.stringify(cleanPlanet({ ...draft, name: $('pName').value }));
+  const tag = id => { const p = partPrice(id), b = el('small', 'pay'); if (!p || st.owned[id]) b.textContent = p ? '보유' : '기본'; else { b.innerHTML = COIN; b.append(String(p)); } return b; };
+  const card = (s, x, on, next) => { const cv = el('canvas'); cv.width = 54; cv.height = 40; const look = { ...draft, d: s === 'd' ? [x] : [], [s]: s === 'd' ? [x] : x, ...(s === 'd' && { r: 'none' }) }; drawPlanet(cv.getContext('2d'), look, 27, s === 'd' && x === 'house' ? 23 : 20, s === 's' ? 13 * PARTS.s[x][2] : s === 't' ? 16 : 11.5, { moon: 4.7, sat: 9.4, paw: 24 }[x] || 2);
+    const b = el('button', 'part', cv, el('b', '', PARTS[s][x][0]), tag(partId(s, x))); b.type = 'button'; b.dataset.p = s + x; b.setAttribute('aria-pressed', on); b.addEventListener('click', () => pick(next)); return b; };
+  $('pList').replaceChildren(...[...P, ...(P.length < MOST ? [null] : [])].map((p, i) => {
+    const cv = el('canvas'); cv.width = 40; cv.height = 30; if (p) drawPlanet(cv.getContext('2d'), { ...p, d: [] }, 20, 15, 10 * Math.min(1, PARTS.s[p.s][2]), 2); else { const g = cv.getContext('2d'); g.fillStyle = '#fff6d8'; g.fillRect(19, 9, 3, 13); g.fillRect(14, 14, 13, 3); }
+    const b = el('button', '', cv, el('b', '', p ? p.name || PARTS.a[i + 1][0] : i ? '행성 더하기' : '첫 행성'), ...(p ? i ? [] : [el('small', '', '출발 행성')] : [tag(partId('a', i + 1))])); b.type = 'button'; b.dataset.p = 'a' + i; b.setAttribute('aria-pressed', pAt === i); b.addEventListener('click', () => load(i)); return b; }));
+  $('pFirst').hidden = !(pAt && P[pAt]);
+  const pick = o => { Object.assign(draft, o); pKey = ''; planet(); seePlanet(); };
+  const box = (title, ...kids) => el('section', '', el('h2', '', title), ...kids), grid = (...k) => el('div', 'parts', ...k);
+  const paint = x => { const q = colorOf(x), b = el('button', 'dye', el('i'), el('b', '', isColor(x) ? x : q[0]), tag(partId('c', x))); b.type = 'button'; b.dataset.p = 'c' + x; b.firstChild.style.background = q[3] ? `linear-gradient(135deg,${q[3].map((h, i) => `${h} ${i * 20}% ${i * 20 + 20}%`).join()})` : q[2]; b.setAttribute('aria-pressed', draft[slot] === x); b.addEventListener('click', () => pick({ [slot]: x })); return b; };
+  const tabs = el('div', 'slots', ...Object.keys(SLOTS).map(s => {
+    const open = !!draft[s], b = el('button', '', open ? SLOTS[s] : `${SLOTS[s]} 더하기`, ...(s === 'c' ? [] : [tag(partId('n', s))])); b.type = 'button'; b.dataset.p = 'n' + s; b.setAttribute('aria-pressed', slot === s); b.disabled = s === 'm' && !draft.k;
+    b.addEventListener('click', () => { slot = s; pick(open ? {} : { [s]: s === 'k' ? 'leaf' : 'white' }); }); return b; }));
+  const mineC = Object.keys(st.owned).filter(k => k.startsWith('p-c-#')).map(k => k.slice(4)).filter(isColor); if (isColor(draft[slot]) && !mineC.includes(draft[slot])) mineC.push(draft[slot]);
+  const C = Object.keys(PARTS.c), own = el('input'); own.type = 'color'; own.value = colorOf(draft[slot])[2]; own.dataset.p = 'own'; own.addEventListener('change', () => pick({ [slot]: own.value.toLowerCase() })); own.addEventListener('input', () => { draft[slot] = own.value.toLowerCase(); seePlanet(); });
+  const mineL = el('label', 'dye', own, el('b', '', '직접 고르기')); const pay = el('small', 'pay'); pay.innerHTML = COIN; pay.append(String(CUSTOM)); mineL.append(pay);
+  // 색을 고르는 창이 열려 있는 동안에는 다시 그리지 않는다
+  if (document.activeElement?.dataset?.p === 'own' && document.activeElement.value !== colorOf(draft[slot])[2]) return;
+  $('pParts').replaceChildren(
+    box(pName.t, grid(...Object.keys(PARTS.t).map(x => card('t', x, draft.t === x, { t: x })))),
+    box(pName.c, el('p', 'fine', '처음에는 한 가지 색입니다. 색을 더하려면 색 칸 값과 색 값이 함께 듭니다.'), tabs, ...(slot === 'c' ? [] : [(() => { const b = btn(`${SLOTS[slot]} 빼기`, () => { const o = slot === 'k' ? { k: '', m: '' } : { m: '' }; slot = 'c'; pick(o); }, 'off'); return b; })()]),
+      el('h3', '', '기본색'), el('div', 'dyes', ...C.filter(x => !PARTS.c[x][3]).map(paint)), el('h3', '', '직접 고른 색'), el('div', 'dyes', mineL, ...mineC.map(paint)), el('h3', '', '특별한 색'), el('div', 'dyes', ...C.filter(x => PARTS.c[x][3]).map(paint))),
+    box(pName.s, grid(...Object.keys(PARTS.s).map(x => card('s', x, draft.s === x, { s: x })))),
+    box(pName.r, grid(...Object.keys(PARTS.r).map(x => card('r', x, draft.r === x, { r: x })))),
+    box(pName.d, el('p', 'fine', '여러 개를 함께 고를 수 있습니다.'), grid(...Object.keys(PARTS.d).map(x => card('d', x, draft.d.includes(x), { d: draft.d.includes(x) ? draft.d.filter(k => k !== x) : [...draft.d, x] })))));
+  const label = id => { const [, s, x] = id.split('-'); return s === 'c' ? (isColor(x) ? '직접 고른 색 ' + x : colorOf(x)[0] + ' 색') : PARTS[s][x][0]; };
+  $('pBill').replaceChildren(...need.map(id => el('li', '', el('span', '', label(id)), el('b', '', String(partPrice(id))))));
+  $('pMake').disabled = sum > c || made; $('pMake').textContent = made ? '지금 내 행성입니다' : sum ? `${sum}코인으로 만들기` : P[pAt] ? '이대로 바꾸기' : '이대로 만들기'; $('pNeed').textContent = sum > c ? `${sum - c}코인이 모자랍니다. 공부 1분에 1코인이 쌓입니다.` : '';
+  if (foc) $('planet').querySelector(`[data-p="${CSS.escape(foc)}"]`)?.focus({ preventScroll: true });
+}
+$('pName').addEventListener('input', () => { pKey = ''; planet(); });
+$('pMix').addEventListener('click', () => { const any = (s, f = () => true) => { const k = Object.keys(PARTS[s]).filter(f); return k[Math.floor(Math.random() * k.length)]; }, two = Math.random() > .2; slot = 'c'; draft = cleanPlanet({ name: draft.name, t: any('t'), c: any('c'), k: two ? any('c') : '', m: two && Math.random() > .5 ? any('c') : '', s: any('s'), r: any('r'), d: Object.keys(PARTS.d).filter(() => Math.random() < .25) }); pKey = ''; planet(); seePlanet(); });
+$('pMake').addEventListener('click', () => {
+  const p = cleanPlanet({ ...draft, name: $('pName').value }), need = missing(p, st.owned, pAt); if (need.reduce((s, k) => s + partPrice(k), 0) > coins()) return;
+  const was = stage(), P = cleanPlanets(st.planets), first = !P[pAt]; for (const k of need) st.owned[k] = { on: true }; P[pAt] = p; st.planets = P; draft = { ...p, d: [...p.d] }; save(); last = -1; pKey = ''; furnish(); tick(); planet();
+  toast(first ? '행성을 만들었습니다! 우주에서 끌어서 옮길 수 있습니다. ' : '행성을 바꿨습니다. ', ...(st.look.world === 'space' ? [] : [btn('우주 테마로 보기', () => { goWorld('space'); location.hash = 'clock'; })])); if (need.length) grown(was);
+});
+
+$('pFirst').addEventListener('click', () => { const P = cleanPlanets(st.planets), [p] = P.splice(pAt, 1); if (!p) return; st.planets = [p, ...P]; save(); furnish(); load(0); toast('이제 이 행성에서 출발합니다.'); });
+
 // ── 화면 이동과 시작 ──
 function route() {
   const h = location.hash.slice(1), s = SHOPS[h] ? (st.pet ? 'shop' : '') : PAGES.includes(h) && !(h === 'room' && !C.room) && !(h === 'visit' && !guest) ? h : '';
   for (const k of ['shop', ...PAGES]) $(k).hidden = k !== s;
   $('clock').inert = !!s; if (s !== 'sound' && playing2) { bell.hush(); playing2 = ''; } bellKey = ''; pop(); shopKey = ''; last = -1; tick();
   if (s === 'room') { tileKey = ''; tiles(); }
+  if (s === 'me') readPres();
   if (s === 'rank') showRank(); if (s === 'visit') visit(); else { guest = null; $('visitBox').replaceChildren(); }
   if (s === 'theme') { themeKey = ''; themes(); } else $('themeForm').hidden = true;
+  if (s === 'planet') openPlanet(); else clearInterval(spinT);
   if (s === 'timer') systems(); else $('sysForm').hidden = true;
   if (s) $(s).scrollTop = 0;
   if (s && !$('tour').hidden) tourEnd();
