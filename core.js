@@ -1,4 +1,5 @@
 // 시간표, 공부 시간 계산, 색, 저장 상태. 화면과 무관한 계산만 모아 둔 파일입니다.
+import { cleanWorld } from './world.js';
 import { cleanLook } from './breeds.js';
 import { GOODS, HOME0, KIND, STAGES } from './pet.js';
 
@@ -178,11 +179,12 @@ export function palette(look, v) {
 // ── 저장 상태 ── at 마지막 수정 시각, days 오늘 버튼 기록과 돌봄, bank 지난날 공부한 초
 // pet 펫, love 날짜별 교류 점수, owned 산 물건, bought/used 산 간식과 먹인 간식 수, home 가구 자리
 // attend 출석한 날짜, bell 종소리
+// look.world 펫 방 대신 쓰는 세계(world.js), 비어 있으면 펫 방
 // themes 만든 테마, look.pop 지금 버튼 색(없으면 처음 색)
 // intro 버튼 설명: todo 볼 차례, done 봄
 // rank 랭킹 참여 여부, prize 랭킹으로 받은 코인(d+날짜, w+월요일)
 // systems 만든 시간표, sys 고른 시간표, todos 할 일
-export const blank = () => ({ at: 0, rank: false, prize: {}, intro: '', themes: {}, systems: {}, sys: 'base', todos: {}, attend: {}, bell: { id: 'school', vol: .6 }, days: {}, bank: {}, pet: null, love: {}, owned: {}, bought: {}, used: {}, home: {}, look: { hue: 'sky', mode: 'light', pop: '' }, region: null });
+export const blank = () => ({ at: 0, rank: false, prize: {}, intro: '', themes: {}, systems: {}, sys: 'base', todos: {}, attend: {}, bell: { id: 'school', vol: .6 }, days: {}, bank: {}, pet: null, love: {}, owned: {}, bought: {}, used: {}, home: {}, look: { hue: 'sky', mode: 'light', pop: '', world: '' }, region: null });
 export const clone = o => JSON.parse(JSON.stringify(o));
 const sorted = o => Array.isArray(o) ? o.map(sorted) : o && typeof o === 'object' ? Object.keys(o).sort().map(k => [k, sorted(o[k])]) : o;
 export const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
@@ -210,7 +212,8 @@ export function homeOf(st) {
   const beds = on.filter(k => GOODS[k].type === 'home').sort().map(id => ({ id, ...spot(st.owned[id], h.bed) }));
   if (!beds.length || st.home?.bed?.on) beds.push({ id: 'bed', ...h.bed });
   // bed와 bedId는 아직 예전 화면을 쓰는 친구를 위해 함께 보낸다
-  return { ...h, bed: { x: beds[0].x, y: beds[0].y }, name, bedId: beds[0].id, beds, toys: on.filter(k => GOODS[k].type === 'toy').map(id => ({ id, ...spot(st.owned[id], { x: 60, y: .5 }) })) };
+  // 세계 테마도 방 정보에 담아 보내므로 보안 규칙을 바꾸지 않아도 된다
+  return { ...h, world: cleanWorld(st.look?.world), bed: { x: beds[0].x, y: beds[0].y }, name, bedId: beds[0].id, beds, toys: on.filter(k => GOODS[k].type === 'toy').map(id => ({ id, ...spot(st.owned[id], { x: 60, y: .5 }) })) };
 }
 export const wearOf = st => Object.keys(st.owned).filter(k => GOODS[k]?.type === 'wear' && st.owned[k].on && k[0] === st.pet?.kind[0]);
 
@@ -225,6 +228,6 @@ export function safeScreen(r) {
     plan: cleanPlan(r.plan),
     look: { hue: cleanHue(r.hue), mode: r.mode === 'dark' ? 'dark' : 'light' },
     pet: kind ? { ...cleanLook(p), name: String(p.name || '').slice(0, 8), stage: STAGES[p.stage] ? p.stage : 0, wear: ids(p.wear, 'wear').slice(0, 4), seed: String(p.seed || '').slice(0, 20) } : null,
-    home: { ...Object.fromEntries(Object.keys(HOME0).map(k => [k, spot(h[k], HOME0[k])])), name: String(h.name || '').slice(0, 14), bedId, beds: beds.length ? beds : [{ id: bedId, ...bed }], toys: (Array.isArray(h.toys) ? h.toys : []).filter(t => t && ids([t.id], 'toy').length).slice(0, 8).map(t => ({ id: t.id, ...spot(t, { x: 60, y: .5 }) })) },
+    home: { ...Object.fromEntries(Object.keys(HOME0).map(k => [k, spot(h[k], HOME0[k])])), world: cleanWorld(h.world), name: String(h.name || '').slice(0, 14), bedId, beds: beds.length ? beds : [{ id: bedId, ...bed }], toys: (Array.isArray(h.toys) ? h.toys : []).filter(t => t && ids([t.id], 'toy').length).slice(0, 8).map(t => ({ id: t.id, ...spot(t, { x: 60, y: .5 }) })) },
   };
 }

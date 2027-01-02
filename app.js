@@ -1,3 +1,4 @@
+import { World, WORLDS, cleanWorld } from './world.js';
 import { sunAt } from './sun.js';
 import { POP0, THEMES, MINE, isHex, cleanTheme, themeColors, attendance, WIN, shiftDay, weekOf, isSettled, streakPrizes, BASE, build, cleanSystem, hm, LIMIT, minutes, summary, BONUS, DAILY, EVERY, HUES, PER_COIN, RESET, p2, nowAt, study, at, palette, blank, clone, same, merge, homeOf, wearOf, safeScreen } from './core.js';
 import { BREEDS, breedsOf, cleanLook, eyeName, randomEye } from './breeds.js';
@@ -114,7 +115,7 @@ function fit() {
   cell = Math.max(2, Math.round(Math.min(176, Math.max(94, Math.min(innerWidth * .15, innerHeight * .23))) / UNIT));
   $('clock').style.setProperty('--px', cell + 'px'); sky.size(cell); out.size(cell);
 }
-addEventListener('resize', () => { fit(); tileKey = ''; });
+addEventListener('resize', () => { fit(); tileKey = ''; last = -1; tick(); });
 // 창문을 누르면 물이 차오르는 바깥 화면, 다시 누르면 방
 let outside = false; try { outside = localStorage.getItem('study-clock-view') === 'out'; } catch {}
 function look(on) {
@@ -122,7 +123,7 @@ function look(on) {
   document.body.classList.toggle('outdoors', on); sky.show(!on); out.show(on); fit(); last = -1; tick();
 }
 scene.q('.window').addEventListener('click', () => { look(true); scene.q('.peek').focus({ preventScroll: true }); });
-scene.q('.peek').addEventListener('click', () => { look(false); scene.q('.window').focus({ preventScroll: true }); });
+scene.q('.peek').addEventListener('click', () => { if (st.look.world) return goWorld(''); look(false); scene.q('.window').focus({ preventScroll: true }); });
 scene.q('.sign').addEventListener('click', async () => {
   const i = el('input'); i.maxLength = 12; i.value = homeOf(st).name; i.setAttribute('aria-label', '공부방 이름');
   setTimeout(() => i.select());
@@ -141,9 +142,11 @@ function dress() {
   const v = dark => Object.entries(themeColors(pop, dark)).map(([k, x]) => `--${k}:${x}`).join(';');
   sheet.textContent = pop === POP0 ? '' : `body,.pop,#ask,#join{${v(false)}}body.dark,.dark .pop,.dark #ask,.dark #join{${v(true)}}body{${Object.entries(ART).map(([k, x]) => `${k}:${x.replaceAll('%23ff9fb0', '%23' + pop.slice(1))}`).join(';')}}`;
 }
+// 펫 방 ↔ 세계
+function goWorld(id) { st.look = { ...st.look, world: cleanWorld(id) }; if (id && outside) look(false); if (flipped) flip(false); save(); painted = ''; scene.key = ''; furnish(); last = -1; tick(); themeKey = ''; themes(); }
 let painted = '', playing = null, shopKey = '';
 function paint() {
-  const key = st.look.hue + st.look.mode + st.look.pop + (v.kind === 'class' ? v.i : 'r');
+  const key = st.look.hue + st.look.mode + st.look.pop + st.look.world + (v.kind === 'class' ? v.i : 'r');
   if (key === painted) return;
   painted = key;
   const c = palette(st.look, v);
@@ -152,7 +155,7 @@ function paint() {
   out.tint = c; if (out.dark !== (st.look.mode === 'dark')) { out.dark = st.look.mode === 'dark'; out.fill(); out.sunKey = ''; }
   for (const b of all('#hues button')) b.setAttribute('aria-pressed', b.dataset.h === st.look.hue);
   for (const b of all('#modes button')) b.setAttribute('aria-pressed', b.dataset.m === st.look.mode);
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', c.base);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', WORLDS[st.look.world]?.bg || c.base);
 }
 let was = null;
 function tick() {
@@ -567,6 +570,11 @@ function themes() {
   const foc = document.activeElement?.dataset?.t, card = (x, id) => {
     const b = el('button', 'pick', mini(x), el('b', '', x.name)); b.type = 'button'; b.dataset.t = id; b.setAttribute('aria-pressed', x.pop === popNow() && x.hue === st.look.hue); b.addEventListener('click', () => wearTheme(x)); return b;
   };
+  $('worlds').replaceChildren(...['', ...Object.keys(WORLDS)].map(id => {
+    const pic = id ? el('span', 'mini', el('canvas')) : mini({ pop: popNow(), hue: st.look.hue }), b = el('button', 'pick', pic, el('b', '', id ? WORLDS[id].name : '펫 방')); if (id) b.append(el('small', '', WORLDS[id].say));
+    b.type = 'button'; b.dataset.t = 'w' + id; b.setAttribute('aria-pressed', cleanWorld(st.look.world) === id); b.addEventListener('click', () => { goWorld(id); if (id) toast(`${WORLDS[id].name} 테마로 바꿨습니다.`); }); return el('li', '', b);
+  }));
+  for (const [i, id] of Object.keys(WORLDS).entries()) { const w = new World($('worlds').querySelectorAll('canvas')[i]); w.px = 1.5; w.still = true; w.t = 3; w.set(id, { kind: 'class', i: 2, level: .8, on: true }); }
   $('themes').replaceChildren(...THEMES.map((x, i) => el('li', '', card(x, 'p' + i))));
   $('myThemes').replaceChildren(...myThemes().map(id => {
     const x = cleanTheme(st.themes[id]), named = (b, t) => { b.setAttribute('aria-label', `${x.name} ${t}`); return b; };

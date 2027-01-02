@@ -2,6 +2,7 @@
 import { FURN, GOODS, plan } from './pet.js';
 const bedOf = id => id === 'bed' ? FURN.bed : GOODS[id];
 import { dark, dusk, skyBands, sunAt } from './sun.js';
+import { World, cleanWorld } from './world.js';
 import { UNIT, itemPx, petPx, petW, reach, warm } from './pixel.js';
 
 const top = y => 67 + y * 27, z = y => 10 + Math.round(y * 100);
@@ -12,7 +13,8 @@ export class Scene {
   constructor(root, mine) {
     this.root = root; this.mine = mine; this.busy = 0; this.key = ''; this.pose = ''; this.at = null;
     root.innerHTML = `<div class="wall"><div class="paint"></div>${mine ? '' : '<div class="window"><i></i></div>'}</div><div class="floor"></div>${mine ? '<button type="button" class="window" aria-label="창밖 보기"><canvas class="sky"></canvas><i></i></button><button type="button" class="sign" title="공부방 이름 바꾸기"></button><button type="button" class="wallclock" title="시간표 바꾸기"><canvas width="23" height="23"></canvas></button><button type="button" class="cal" title="할 일 보기"><span class="cm"></span><b class="cd"></b><span class="cw"></span><em class="ct"></em></button>' : ''}<div class="glow"><i></i></div><div class="things"></div><div class="pet"${mine ? ' role="button" tabindex="0"' : ''} hidden><div class="turn"></div><div class="hit"></div></div>${mine ? '<canvas class="sea" aria-hidden="true"></canvas><button type="button" class="peek" aria-label="방으로 돌아가기" title="방으로"><span class="in"></span><i></i></button>' : ''}`;
-    this.q = c => root.querySelector(c);
+    root.insertAdjacentHTML('beforeend', '<canvas class="world" aria-hidden="true"></canvas>');
+    this.q = c => root.querySelector(c); this.world = new World(this.q('.world'));
     this.el = this.q('.pet'); this.turn = this.q('.turn');
   }
   // 가구 다시 놓기
@@ -35,10 +37,11 @@ export class Scene {
     this.q('.paint').style.transform = `translateY(${(92 - v.level * 88).toFixed(2)}%)`;
     this.root.classList.toggle('fed', v.kind !== 'class');
     if (!this.mine) this.sky(sunAt(37, -(tz ?? new Date().getTimezoneOffset()) / 4));
+    const w = cleanWorld(this.home?.world); this.root.classList.toggle('worlded', !!w); this.root.parentElement?.classList.toggle('inworld', !!w); this.world.set(w, v);
     this.el.hidden = !pet; if (!pet) return;
     const look = JSON.stringify([pet.kind, pet.coat, pet.stage, pet.wear]);
     if (look !== this.look) { this.look = look; this.pet = pet; this.el.style.setProperty('--w', (petW(pet.stage) / UNIT).toFixed(3)); if (this.pose) this.draw(this.pose, this.toy); if (this.mine) { warm(pet); this.q('.in').innerHTML = petPx({ ...pet, pose: 'sit' }); } }
-    if (Date.now() < this.busy) return;
+    if (w || Date.now() < this.busy) return;
     this.go(plan(v, t, pet, this.home));
   }
   draw(pose, toy = '') {
