@@ -1,22 +1,32 @@
-// 여는 장면: 발바닥 스톱워치가 케똑스터디 글자를 차례로 밟고 튀어 올라 굴러 나간다. 앱을 새로 열 때 한 번만 나온다
+// 여는 장면: 발바닥 스톱워치가 케똑스터디 글자를 하나씩 밟으며 뿅뿅 튀다가 바닥에 내려 데굴데굴 굴러 나간다. 앱을 새로 열 때 한 번만 나온다
 const root = document.documentElement, box = document.getElementById('opening');
 if (root.classList.contains('hi')) {
-  const L = [...box.querySelectorAll('b')], ball = box.querySelector('img'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches; let over = false;
+  const L = [...box.querySelectorAll('b')], ball = box.querySelector('img'), dot = box.querySelector('i'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches; let over = false;
   const end = () => { if (over) return; over = true; try { sessionStorage.setItem('study-clock-hi', '1'); } catch {} box.classList.add('bye'); setTimeout(() => root.classList.remove('hi'), 320); };
-  box.addEventListener('pointerdown', end); addEventListener('keydown', end, { once: true }); setTimeout(end, 5000);
+  box.addEventListener('pointerdown', end); addEventListener('keydown', end, { once: true }); setTimeout(end, 7000);
   const ready = Promise.race([Promise.all([document.fonts.load('40px Galmuri', '케똑스터디').catch(() => {}), ball.decode?.().catch(() => {})]), new Promise(r => setTimeout(r, 700))]);
   ready.then(() => {
     box.classList.add('go'); if (calm) return void setTimeout(end, 900);
-    const w = ball.offsetWidth, h = ball.offsetHeight, at = L.map(e => e.getBoundingClientRect()), tall = at[0].height, cap = at[0].top + tall * .12, floor = at[0].bottom - tall * .1, last = at.at(-1), hop = Math.max(70, tall * 1.25), r = w * .5;
-    // 밟는 점: 케, 똑, 스, 터의 머리, 그다음 글자 오른쪽 바닥
-    const P = [[at[0].left + at[0].width / 2 - innerWidth * .22, -h], ...[0, 1, 2, 3].map(i => [at[i].left + at[i].width / 2, cap]), [Math.min(last.right + r * 1.4, innerWidth - r * .4), floor]], D = [.5, .4, .44, .44, .5], roll = .85, t0 = performance.now(), hit = new Set();
-    const put = (x, y, a, sx = 1, sy = 1) => { ball.style.transform = `translate(${x - w / 2}px,${y - h}px) translate(0,${h / 2}px) rotate(${a}deg) translate(0,${-h / 2}px) scale(${sx},${sy})`; };
+    const w = ball.offsetWidth, h = ball.offsetHeight, at = L.map(e => e.getBoundingClientRect()), tall = at[0].height * .8, foot = at[0].top + at[0].height * .92, head = foot - tall, N = L.length, W = innerWidth, sin = Math.sin, pi = Math.PI;
+    const room = W - at[N - 1].right > w * 1.15, land = room ? at[N - 1].right + w * .55 : at[N - 1].left - w * .1, base = room ? foot : foot + h * 1.08, X = at.map(r => r.left + r.width / 2), TOUCH = .13, HOP = .43, t0 = performance.now(), hit = L.map(() => -9), marks = new Set();
+    // 밑변 가운데를 (x, y)에 두고, 기울이고, 납작하거나 길쭉하게. s가 1보다 작으면 눌린 것이고 부피는 그대로다
+    const put = (x, y, s = 1, tilt = 0) => { ball.style.transform = `translate(${x - w / 2}px,${y - h}px) rotate(${tilt}deg) scale(${1 / Math.sqrt(s) ** 1.25},${s})`; };
+    const shade = (x, y, low) => { const k = Math.max(.25, 1 - y / (tall * 2.6)); dot.style.transform = `translate(${x - w / 2}px,${(low ? base : foot) - 3}px) scale(${k},1)`; dot.style.opacity = .22 * k; };
+    const pop = (x, y) => { for (let i = 0; i < 6; i++) { const e = document.createElement('s'), a = -pi * (.08 + i / 5 * .84), d = w * (.55 + i % 2 * .25); e.textContent = i % 2 ? '♥' : '★'; e.style.color = ['#ff8fb0', '#ffc44d', '#7fb8f5'][i % 3]; box.append(e); e.animate([{ transform: `translate(${x}px,${y}px) scale(.2)`, opacity: 1 }, { transform: `translate(${x + Math.cos(a) * d}px,${y + Math.sin(a) * d * .8}px) scale(1)`, opacity: 1, offset: .55 }, { transform: `translate(${x + Math.cos(a) * d * 1.15}px,${y + Math.sin(a) * d * .7}px) scale(.5)`, opacity: 0 }], { duration: 520, easing: 'ease-out' }).onfinish = () => e.remove(); } };
+    // 장면: 떨어지기 → (눌림 → 튀기)를 글자마다 → 바닥에서 작게 두 번 뿅뿅 → 굴러가기
+    const S = [{ d: .46, x1: X[0] - W * .12, x2: X[0], y1: -h * .3, y2: head, up: 0 }];
+    for (let i = 0; i < N; i++) { S.push({ d: TOUCH, on: i, x1: X[i] }); S.push(i < N - 1 ? { d: HOP, x1: X[i], x2: X[i + 1], y1: head, y2: head, up: tall * 1.15 } : { d: .5, x1: X[i], x2: land, y1: head, y2: base, up: tall * 1.05 }); }
+    S.push({ d: .12, floor: .62, x1: land }, { d: .3, x1: land, x2: land, y1: base, y2: base, up: tall * .5 }, { d: .1, floor: .76, x1: land }, { d: .2, x1: land, x2: land, y1: base, y2: base, up: tall * .2 }, { d: .16, floor: .86, x1: land }, { d: .9, roll: 1 });
     const frame = n => {
-      if (over) return; let t = (n - t0) / 1000, i = 0; while (i < D.length && t > D[i]) { t -= D[i]; i++; if (i < 5 && !hit.has(i)) { hit.add(i); L[i - 1].animate([{ transform: 'scale(1.18,.68)' }, { transform: 'scale(.93,1.12)', offset: .4 }, { transform: 'none' }], { duration: 360, easing: 'ease-out' }); } }
-      if (i < D.length) {
-        const k = t / D[i], [x1, y1] = P[i], [x2, y2] = P[i + 1], up = i ? hop * (i === 4 ? .8 : 1) : 0, y = i ? y1 + (y2 - y1) * k - up * 4 * k * (1 - k) : y1 + (y2 - y1) * k * k, press = i && k < .14 ? 1 - k / .14 : k > .93 ? (k - .93) / .07 : 0;
-        put(x1 + (x2 - x1) * k, y, i * 90 * (i > 3 ? 1 : 0) + (i ? (i - 1) * 360 + k * 360 : k * 90 - 90), 1 + press * .16, 1 - press * .2);
-      } else { const k = Math.min(1, t / roll), x = P[5][0] + (innerWidth + w - P[5][0]) * k ** 1.5; put(x, floor, (x - P[5][0]) / r * 57.3 + 90 * k); if (k >= 1) { setTimeout(end, 260); return; } }
+      if (over) return; const T = (n - t0) / 1000; let t = T, i = 0; while (i < S.length - 1 && t > S[i].d) t -= S[i++].d; const s = S[i], k = Math.min(1, t / s.d);
+      if (s.on != null) {   // 글자와 함께 꾹 눌렸다가 튀어 오른다
+        const press = sin(pi * k); if (!marks.has(s.on)) { marks.add(s.on); pop(s.x1, head); } hit[s.on] = T + (s.d - t); L[s.on].style.transform = `scale(${1 + press * .2},${1 - press * .36})`; put(s.x1, foot - tall * (1 - press * .36), 1 - press * .34); shade(s.x1, tall);
+      } else if (s.floor) { put(s.x1, base, 1 - sin(pi * k) * (1 - s.floor)); shade(s.x1, 0, 1); }
+      else if (s.roll) { const g = Math.max(0, k - .18) / .82, back = k < .18 ? sin(k / .18 * pi) * w * .07 : 0, x = land - back + (W + w * 1.2 - land) * g ** 2; ball.style.transformOrigin = '50% 58%'; ball.style.transform = `translate(${x - w / 2}px,${base - h}px) rotate(${(x - land) / (w * .45) * 57.3}deg)`; shade(x, 0, 1); if (k >= 1) return void setTimeout(end, 120); }
+      else {   // 공중: 빠를 때 길쭉하고 꼭대기에서 동그랗다. 가는 쪽으로 살짝 갸웃한다
+        const y = s.up ? s.y1 + (s.y2 - s.y1) * k - s.up * 4 * k * (1 - k) : s.y1 + (s.y2 - s.y1) * k * k, v = s.up ? Math.abs(1 - 2 * k) : k, x = s.x1 + (s.x2 - s.x1) * k; put(x, y, 1 + .2 * v ** 1.5, (s.x2 === s.x1 ? 0 : 11) * sin(2 * pi * k)); const low = s.y2 === base; shade(x, (low ? base : foot) - y, low);
+      }
+      L.forEach((e, j) => { const u = T - hit[j]; if (s.on === j || u < 0 || u > 1.2) { if (u > 1.2 && u < 1.4) e.style.transform = ''; return; } const q = .22 * Math.exp(-4.6 * u) * sin(20 * u); e.style.transform = `scale(${1 - q * .6},${1 + q})`; });   // 밟힌 글자는 젤리처럼 출렁인다
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
